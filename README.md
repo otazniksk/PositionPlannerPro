@@ -1,23 +1,22 @@
-<img src="docs/logo.png" alt="Position Planner Pro logo" width="96">
+<div align="center">
+
+<img src="docs/logo-header.png" alt="Position Planner Pro logo" width="120">
 
 # Position Planner Pro for MetaTrader 5
 
-A TradingView-style Long/Short position tool for MetaTrader 5.
-Drag Entry / Stop / Target on the chart, get the lot size for your risk, see how the trade
-would have played out on real bars, link boxes to your real trades, keep statistics and export
-everything to JSON.
+**A TradingView-style Long/Short position tool.**<br>
+Drag Entry, Stop and Target on the chart, get the lot size for your risk, see how the trade would have
+played out on real bars and keep statistics.
+
+**[User guide](https://github.com/otazniksk/PositionPlannerPro/wiki)** · **[Installation](#installation)** · **[MQL5 Code Base](https://www.mql5.com/en/code/81899)** · **[Article](https://medium.com/@programatorsk/free-long-short-position-tool-for-metatrader-5-lot-size-risk-reward-and-testing-0e02f951cdd2)**
+
+</div>
 
 ![Position Planner Pro – a short and a long box with Target hit on EURUSD H1](docs/position-planner-pro.png)
 
 The indicator only draws and calculates: **no DLL, no internet access, it never places or
 modifies any order.** Placing an order from a box is a separate, optional script that always
 asks for confirmation.
-
-📖 **[User guide (wiki)](https://github.com/otazniksk/PositionPlannerPro/wiki)** – every feature, setting and message explained, with pictures.
-
-Also available in the **[MQL5 Code Base](https://www.mql5.com/en/code/81899)**.
-
-New to the tool? Read [how to size, check and test a trade with it](https://medium.com/@programatorsk/free-long-short-position-tool-for-metatrader-5-lot-size-risk-reward-and-testing-0e02f951cdd2) on Medium.
 
 ## Features
 - **Long / Short boxes** with draggable Entry, Stop and Target, lot size for your risk and risk/reward
