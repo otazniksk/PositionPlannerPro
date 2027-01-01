@@ -15,6 +15,8 @@ asks for confirmation.
 
 📖 **[User guide (wiki)](https://github.com/otazniksk/PositionPlannerPro/wiki)** – every feature, setting and message explained, with pictures.
 
+Also available in the **[MQL5 Code Base](https://www.mql5.com/en/code/81899)**.
+
 ## Features
 - **Long / Short boxes** with draggable Entry, Stop and Target, lot size for your risk and risk/reward
 - **Trade simulation** on real bars: Target hit, Stop hit or the open result
