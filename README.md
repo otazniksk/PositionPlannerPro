@@ -63,6 +63,8 @@ needs neither *Algo Trading* nor DLL imports.
    for example **Ctrl+O**.
 3. Click a box on the chart and press **Ctrl+O**. Try it on a **demo account** first.
 
+<img src="docs/install-script.png" alt="PositionPlannerProOrder in the Navigator under Scripts" width="260">
+
 ### Updating
 1. Copy the new files over the old ones.
 2. Check the version in the chart's indicator list (Ctrl+I), e.g. *PositionPlannerPro (1.27)*. If the old
