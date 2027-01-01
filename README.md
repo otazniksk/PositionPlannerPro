@@ -22,7 +22,7 @@ asks for confirmation.
 
 Each file has an internal version number (`PP_VERSION` in the indicator, `PPO_VERSION` in the
 script), raised with every change. The indicator's version is shown in the chart's indicator
-list, e.g. *PositionPlannerPro (1.24)*, so you can see which build is running.
+list, e.g. *PositionPlannerPro (1.26)*, so you can see which build is running.
 
 ## Installation
 
@@ -39,11 +39,6 @@ from the chart. The boxes of the current symbol are saved to the backup file whe
 add it again and click **Restore** twice. Boxes of other symbols drawn on the same chart are not
 saved – switch the chart to their symbol and **Export** them first. The script needs nothing: it
 loads the new version every time it runs.
-
-**Updating from PositionPlanner (1.23 or older):** the old version does not save the boxes when it is
-removed. Enable *Show Export button* in its inputs and click **Export**, then remove it, add
-**PositionPlannerPro** and click **Restore** twice. Never run both on one chart: removing the old one
-deletes the boxes of both. Use the new order script together with the new indicator.
 
 ## Position Planner Pro (indicator)
 
@@ -64,7 +59,7 @@ deletes the boxes of both. Use the new order script together with the new indica
   Long ↔ Short. A dashed crosshair shows the exact price while dragging.
 - Lines snap to your open trades and pending orders (can be disabled).
 - **Right-click** a box: Lock / Unlock, Export box (this box only, to
-  `MQL5\Files\PositionPlanner\<symbol>_<TF>_<time>_box<id>.json`, works without the Export button), Delete.
+  `MQL5\Files\PositionPlannerPro\<symbol>_<TF>_<time>_box<id>.json`, works without the Export button), Delete.
 - **Delete** key removes the active box, **Esc** cancels placement or closes the menu.
 - **Undo** (panel button, can be hidden in inputs) undoes the last change of the boxes: a new box, a drag (move, levels, width), Lock /
   Unlock, Delete, Clear all and Restore – up to 30 steps back. The undo history is kept only while
@@ -158,7 +153,7 @@ or editing its levels turns it into a normal simulated box.
 - **Clear all** (click twice): deletes all boxes of the current symbol, locked ones too.
 - **◄ ►**: jump between all boxes on the chart.
 - **Export** (enable *Show Export button* in inputs): all boxes (or only locked ones) with their
-  results to `MQL5\Files\PositionPlanner\*.json` – for spreadsheets, scripts or AI analysis.
+  results to `MQL5\Files\PositionPlannerPro\*.json` – for spreadsheets, scripts or AI analysis.
 - **Restore** (shown with Export or Auto backup enabled, and on a chart without boxes when a backup
   exists): brings boxes back, e.g. after MT5 crashed or was
   killed and the chart was lost (MT5 saves charts and their objects only on a normal exit).
@@ -173,7 +168,7 @@ or editing its levels turns it into a normal simulated box.
   have no account and are taken as this account's.
 - **Auto backup** (input, off by default; removing the indicator always saves the boxes): after
   every change the boxes of the chart are saved
-  to `MQL5\Files\PositionPlanner\backup\<account>_<symbol>_<TF>.json`. The file is written to a
+  to `MQL5\Files\PositionPlannerPro\backup\<account>_<symbol>_<TF>.json`. The file is written to a
   temporary file first and checked, so a crash while saving never destroys the last good backup;
   a failed save is retried after 5 s. If a backup holds boxes that are not on the chart (a lost
   chart), it is first kept as `<account>_<symbol>_<TF>_prev_<time>.json` (never overwritten, the
@@ -242,7 +237,7 @@ Places an order from the **active** (clicked) box on the chart. It always asks t
    the dialog cannot be drawn (e.g. the chart is too small), the script asks with the classic
    Windows Yes / No box instead (No is the default).
 
-Stop, Target, lots and comment `PositionPlanner #<box>` come from the box. Boxes linked to a real
+Stop, Target, lots and comment `PositionPlannerPro #<box>` come from the box. Boxes linked to a real
 trade are refused. Requires **Algo Trading** to be enabled.
 
 Before anything is sent the script checks:

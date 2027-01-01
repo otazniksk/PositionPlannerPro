@@ -42,7 +42,7 @@
 #property copyright   "Copyright 2026, otaznik.sk - Michal Škop"
 #property link        "https://www.mql5.com/en/users/otazniksk"
 // Internal version: raise it with every change (shown in the chart's indicator list).
-#define PP_VERSION "1.24"
+#define PP_VERSION "1.26"
 #property version     PP_VERSION
 #property description "TradingView-style Long/Short position planner: draw boxes, drag Entry/Stop/Target,"
 #property description "lot size by risk, R:R, trade result simulated on real bars, statistics, navigation, JSON export."
@@ -104,9 +104,9 @@ input int               InpPanelY     = 10;               // Panel Y offset (px)
 input bool              InpShowUndo   = true;             // Show Undo button
 
 input group "Export"
-input bool              InpShowExport = false;            // Show Export button (JSON to MQL5\Files\PositionPlanner)
+input bool              InpShowExport = false;            // Show Export button (JSON to MQL5\Files\PositionPlannerPro)
 input bool              InpExportLockedOnly = false;      // Export only locked boxes
-input bool              InpAutoBackup = false;            // Auto backup after every change (MQL5\Files\PositionPlanner\backup)
+input bool              InpAutoBackup = false;            // Auto backup after every change (MQL5\Files\PositionPlannerPro\backup)
 
 input group "Alerts"
 input bool              InpAlertEntry = false;            // Alert (popup + sound) when price reaches a box entry
@@ -1485,7 +1485,7 @@ void UpdateBadges(const SPos &p)
    eLines[2] = c.ok ? StringFormat("%s  %s%.2f %s", what, pl >= 0 ? "+" : "", pl, cur) : what;
    color bgE = plPts > 0 ? cTP : (plPts < 0 ? cSL : cBadgeE);
    // box fully in the past and entry never reached -> neutral, current price is irrelevant
-   if(!tr.triggered && p.t2 < TimeCurrent())
+   if(!tr.triggered && p.o2 < TimeCurrent())
      {
       eLines[2] = "Not triggered";
       bgE = cBadgeE;
@@ -1900,7 +1900,7 @@ void CreatePanel()
    MakeButton("LOCK", "Lock",   cBtn, cBtnText, "Lock / unlock the active position");
    MakeButton("HIDE", "Hide",   cBtn, cBtnText, "Hide / show all positions");
    MakeButton("STATS", "Stats",  cBtn, cBtnText, "Show / hide statistics of all boxes on the chart");
-   MakeButton("EXPORT", "Export", cBtn, cBtnText, "Export boxes and their simulated results to JSON (MQL5\\Files\\PositionPlanner)");
+   MakeButton("EXPORT", "Export", cBtn, cBtnText, "Export boxes and their simulated results to JSON (MQL5\\Files\\PositionPlannerPro)");
    MakeButton("RESTORE", "Restore", cBtn, cBtnText, "Restore boxes from the newest backup / export of this symbol and timeframe (click twice)");
    MakeButton("CLEAR", "Clear all", cBtn, cBtnText, "Delete ALL boxes incl. locked ones (click twice). Active box: Delete key");
    MakeButton("UNDO", "Undo",   cBtn, cBtnText, "Undo the last change of the boxes (new, move, lock, delete, clear all, restore)");
@@ -2036,7 +2036,7 @@ void UpdateStats()
    if(g_restArmed != 0 && (GetTickCount() - g_restArmed) < RESTORE_ARM_MS && g_restFile != "")
      {
       string f = g_restFile;
-      StringReplace(f, "PositionPlanner\\", "");
+      StringReplace(f, "PositionPlannerPro\\", "");
       string q[3];
       q[0] = StringFormat("Restore %d of %d box(es)?", g_restFresh, g_restTotal);
       q[1] = "from  " + f;
@@ -2314,7 +2314,7 @@ string StatJson(const SExpStat &st, const string ind)
   }
 
 // Writes all boxes (or only locked ones) with their simulated results to
-// MQL5\Files\PositionPlanner\<symbol>_<tf>_<time>.json (UTF-8). Times are broker server time.
+// MQL5\Files\PositionPlannerPro\<symbol>_<tf>_<time>.json (UTF-8). Times are broker server time.
 // onlyId > 0: export just that box (context menu), otherwise all / locked boxes.
 void ExportJson(const int onlyId = 0)
   {
@@ -2331,7 +2331,7 @@ void ExportJson(const int onlyId = 0)
    StringReplace(stamp, ".", "");
    StringReplace(stamp, ":", "");
    StringReplace(stamp, " ", "_");
-   string file = "PositionPlanner\\" + SafeFileName(_Symbol) + "_" + tf + "_" + stamp +
+   string file = "PositionPlannerPro\\" + SafeFileName(_Symbol) + "_" + tf + "_" + stamp +
                  (onlyId > 0 ? "_box" + IntegerToString(onlyId) : "") + ".json";
 
    int h = FileOpen(file, FILE_WRITE | FILE_TXT | FILE_ANSI, 0, CP_UTF8);
@@ -2345,7 +2345,7 @@ void ExportJson(const int onlyId = 0)
    double pip = PipSize();
    FileWriteString(h, "{\n");
    FileWriteString(h, "  \"schema_version\": 1,\n");
-   FileWriteString(h, "  \"tool\": \"PositionPlanner\",\n");
+   FileWriteString(h, "  \"tool\": \"PositionPlannerPro\",\n");
    FileWriteString(h, "  \"exported_local\": " + JTime(TimeLocal()) + ",\n");
    FileWriteString(h, "  \"times_are\": \"broker server time\",\n");
    FileWriteString(h, "  \"symbol\": " + JStr(_Symbol) + ",\n");
@@ -2888,7 +2888,7 @@ void DeleteSelected()
   }
 
 //+------------------------------------------------------------------+
-//| Undo button: snapshots   of all boxes of this symbol              |
+//| Undo button: snapshots of all boxes of this symbol               |
 //+------------------------------------------------------------------+
 #define UNDO_MAX 30
 SPos g_undoBuf[];   // snapshots stored one after another
@@ -3018,7 +3018,8 @@ void CheckEntryAlerts()
       SPos p = g_pos[i];
       if(p.ticket > 0 || p.entry <= 0)
          continue;            // real trade box: the trade is already open
-      if(now < p.t1 || now >= BarEndTime(p.t2))
+      // on a higher timeframe the drawn edges are wider than the box -> its real edges count
+      if(now < MathMax(p.t1, p.o1) || now >= (p.o2 != p.t2 ? p.o2 : BarEndTime(p.t2)))
          continue;            // outside the box time range
       bool cross = (last < p.entry && bid >= p.entry) || (last > p.entry && bid <= p.entry);
       if(!cross || AlertedAlready(p.id, p.entry))
@@ -3656,7 +3657,7 @@ void LoadFromChart()
 //| Backup / Restore                                                 |
 //+------------------------------------------------------------------+
 // Backup (input InpAutoBackup): after every change the boxes of this chart are written to
-// PositionPlanner\backup\<account>_<symbol>_<TF>.json (levels, times, lock, linked position).
+// PositionPlannerPro\backup\<account>_<symbol>_<TF>.json (levels, times, lock, linked position).
 // The file is written to a .tmp first, read back and checked, and only then replaces the
 // backup - a crash while writing never destroys the last good backup.
 // Before the first write of an indicator instance, a backup holding boxes that are not on this
@@ -3667,7 +3668,7 @@ void LoadFromChart()
 
 string TfName() { return StringSubstr(EnumToString(_Period), 7); }   // PERIOD_M5 -> M5
 string BakName() { return IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN)) + "_" + SafeFileName(_Symbol) + "_" + TfName(); }
-string BakDir()  { return "PositionPlanner\\backup\\"; }
+string BakDir()  { return "PositionPlannerPro\\backup\\"; }
 string BakBase() { return BakDir() + BakName(); }
 
 string BoxesSig()
@@ -3968,10 +3969,10 @@ string FindRestoreFile(int &total, int &fresh)
    ListFiles(BakDir(), BakName() + "_prev_*.json", names);
    for(int k = 0; k < ArraySize(names); k++)
       AddCand(cand, when, BakDir() + names[k]);
-   ListFiles("PositionPlanner\\", SafeFileName(_Symbol) + "_" + TfName() + "_*.json", names);
+   ListFiles("PositionPlannerPro\\", SafeFileName(_Symbol) + "_" + TfName() + "_*.json", names);
    for(int k = 0; k < ArraySize(names); k++)
       if(StringFind(names[k], "_box") < 0)          // single-box exports are not a chart state
-         AddCand(cand, when, "PositionPlanner\\" + names[k]);
+         AddCand(cand, when, "PositionPlannerPro\\" + names[k]);
    int n = ArraySize(cand);
    for(int i = 1; i < n; i++)                         // newest first
      {
@@ -4080,7 +4081,7 @@ bool WriteBackup(const string file)
    bool ok = true;
    WStr(h, "{\n", ok);
    WStr(h, "  \"schema_version\": 1,\n", ok);
-   WStr(h, "  \"tool\": \"PositionPlanner\",\n", ok);
+   WStr(h, "  \"tool\": \"PositionPlannerPro\",\n", ok);
    WStr(h, "  \"kind\": \"backup\",\n", ok);
    WStr(h, "  \"saved_local\": " + JTime(TimeLocal()) + ",\n", ok);
    WStr(h, "  \"times_are\": \"broker server time\",\n", ok);

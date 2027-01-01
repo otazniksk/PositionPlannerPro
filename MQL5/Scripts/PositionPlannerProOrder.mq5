@@ -42,7 +42,7 @@
 #property copyright "Copyright 2026, otaznik.sk - Michal Škop"
 #property link      "https://www.mql5.com/en/users/otazniksk"
 // Internal version: raise it with every change.
-#define PPO_VERSION "1.08"
+#define PPO_VERSION "1.09"
 #property version   PPO_VERSION
 #property description "Places an order from the active PositionPlannerPro box - always asks first."
 
@@ -60,7 +60,7 @@ input int           InpDeviation = 10;           // Market: max price change aft
 
 #define TITLE "Position Planner Pro Order"
 #define ACT_OBJ "PPUI_ACT"
-#define CMT_PFX "PositionPlanner #"   // order comment + box number
+#define CMT_PFX "PositionPlannerPro #"   // order comment + box number
 #define MAX_CONFIRM 5   // price / box changed after "Yes" -> ask again, at most this many times
 
 void Info(const string msg, const uint icon = MB_ICONINFORMATION)
