@@ -42,7 +42,7 @@
 #property copyright   "Copyright 2026, otaznik.sk - Michal Škop"
 #property link        "https://www.mql5.com/en/users/otazniksk"
 // Internal version: raise it with every change (shown in the chart's indicator list).
-#define PP_VERSION "1.27"
+#define PP_VERSION "1.28"
 #property version     PP_VERSION
 #property description "TradingView-style Long/Short position planner: draw boxes, drag Entry/Stop/Target,"
 #property description "lot size by risk, R:R, trade result simulated on real bars, statistics, navigation, JSON export."
@@ -1743,16 +1743,21 @@ void DrawPos(const SPos &p)
   }
 
 //--- active box for the companion script PositionPlannerProOrder -------
-// Hidden label PPUI_ACT holds the active box (the indicator never trades; the script reads
-// this, asks for confirmation and places the order):
-// "PP3|symbol|id|dir|entry|sl|tp|lots|riskMoney|riskPct|pctOk|ticket|locked|riskSet"  (empty = no active box)
+// Hidden labels hold the active box (the indicator never trades; the script reads them, asks for
+// confirmation and places the order). MT5 cuts an object text at 63 characters, so the data is
+// split into chunks:
+//   PPUI_ACT          "PP4|rev|length of the data"   (empty = no active box)
+//   PPUI_ACT1, 2, ... "rev|chunk"   the script accepts them only with the same rev and the full length
+// data: "symbol|id|dir|entry|sl|tp|lots|ticket|riskSet"
 // riskSet: risk from the inputs in money, 0 = fixed lots
 // sl / tp: exactly "0" = none, otherwise the price as is (a price <= 0 is invalid - the script refuses it)
 string ActObj() { return UIP + "ACT"; }
+#define ACT_CHUNK 40
+string g_actTxt = "?";   // data published last
+long   g_actRev = 0;     // changes with every change of the data
 
-void PublishActive()
+void ActLabel(const string o, const string txt)
   {
-   string o = ActObj();
    if(ObjectFind(0, o) < 0)
      {
       ObjectCreate(0, o, OBJ_LABEL, 0, 0, 0);
@@ -1761,7 +1766,15 @@ void PublishActive()
       ObjectSetInteger(0, o, OBJPROP_HIDDEN, true);
       ObjectSetInteger(0, o, OBJPROP_TIMEFRAMES, OBJ_NO_PERIODS);
       ObjectSetString(0, o, OBJPROP_TOOLTIP, "\n");
+      ObjectSetString(0, o, OBJPROP_TEXT, txt);
+      return;
      }
+   if(ObjectGetString(0, o, OBJPROP_TEXT) != txt)
+      ObjectSetString(0, o, OBJPROP_TEXT, txt);
+  }
+
+void PublishActive()
+  {
    string txt = "";
    int i = FindPos(g_active);
    if(i >= 0)
@@ -1769,15 +1782,22 @@ void PublishActive()
       SPos p = g_pos[i];
       SCalc c;
       Calc(p, c);
-      txt = StringFormat("PP3|%s|%d|%d|%s|%s|%s|%s|%.2f|%.4f|%d|%I64d|%d|%.2f", _Symbol, p.id, p.dir,
+      txt = StringFormat("%s|%d|%d|%s|%s|%s|%s|%I64d|%.2f", _Symbol, p.id, p.dir,
                          DoubleToString(p.entry, _Digits),
                          IsNone(p.sl, p.entry) ? "0" : DoubleToString(p.sl, _Digits),
                          IsNone(p.tp, p.entry) ? "0" : DoubleToString(p.tp, _Digits),
                          c.ok ? DoubleToString(c.lots, LotDigits()) : "0",
-                         c.risk, c.riskPct, c.pctOk ? 1 : 0, p.ticket, p.locked ? 1 : 0, c.budget);
+                         p.ticket, c.budget);
      }
-   if(ObjectGetString(0, o, OBJPROP_TEXT) != txt)
-      ObjectSetString(0, o, OBJPROP_TEXT, txt);
+   if(txt != g_actTxt)
+     {
+      g_actTxt = txt;
+      g_actRev = MathMax(g_actRev + 1, (long)GetTickCount64());
+     }
+   int len = StringLen(txt);
+   for(int a = 0, k = 1; a < len; a += ACT_CHUNK, k++)
+      ActLabel(ActObj() + IntegerToString(k), StringFormat("%I64d|%s", g_actRev, StringSubstr(txt, a, ACT_CHUNK)));
+   ActLabel(ActObj(), len > 0 ? StringFormat("PP4|%I64d|%d", g_actRev, len) : "");
   }
 
 void DrawAll()
@@ -5065,7 +5085,7 @@ void HandleChartEvent(const int id, const long &lparam, const double &dparam, co
 
    if(id == CHARTEVENT_OBJECT_DELETE)
      {
-      if(sparam == UIP + "XH" || sparam == UIP + "XV" || sparam == MenuObj() || sparam == ActObj())
+      if(sparam == UIP + "XH" || sparam == UIP + "XV" || sparam == MenuObj() || StringFind(sparam, ActObj()) == 0)
          return;          // crosshair / menu: recreated when needed
       if(StringFind(sparam, UIP) == 0)
         {

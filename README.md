@@ -63,11 +63,13 @@ needs neither *Algo Trading* nor DLL imports.
    for example **Ctrl+O**.
 3. Click a box on the chart and press **Ctrl+O**. Try it on a **demo account** first.
 
-<img src="docs/install-script.png" alt="PositionPlannerProOrder in the Navigator under Scripts" width="260">
+| 1. Navigator → Scripts | 2. Right-click → *Set Hotkey* | 3. Ctrl + letter **O** |
+|---|---|---|
+| <img src="docs/install-script.png" alt="PositionPlannerProOrder in the Navigator under Scripts" width="200"> | <img src="docs/install-hotkey-menu.png" alt="Set Hotkey in the right-click menu of the script" width="330"> | <img src="docs/install-hotkey.png" alt="Ctrl+O set for PositionPlannerProOrder" width="330"> |
 
 ### Updating
 1. Copy the new files over the old ones.
-2. Check the version in the chart's indicator list (Ctrl+I), e.g. *PositionPlannerPro (1.27)*. If the old
+2. Check the version in the chart's indicator list (Ctrl+I), e.g. *PositionPlannerPro (1.28)*. If the old
    one still runs, remove the indicator and add it again. **Removing it deletes its boxes from the
    chart**, but the boxes of the current symbol are saved to the backup file first.
 3. Click **Restore** twice to bring them back, on the same symbol and timeframe.
@@ -246,7 +248,13 @@ right-click menu are temporarily disabled, so you can never move a real SL/TP by
 
 ## Position Planner Pro Order (optional script)
 
-Places an order from the **active** (clicked) box on the chart. It always asks twice:
+Places an order from the **active** (clicked) box on the chart.
+
+| Long box | Short box |
+|---|---|
+| <img src="docs/order-long.png" alt="Confirmation dialog of a BUY STOP order from a long box"> | <img src="docs/order-short.png" alt="Confirmation dialog of a SELL STOP order from a short box"> |
+
+It always asks twice:
 
 1. **Inputs window** – order type:
    - *Pending at box entry* – Buy/Sell **Limit** or **Stop**, chosen by where the entry is

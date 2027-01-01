@@ -42,7 +42,7 @@
 #property copyright "Copyright 2026, otaznik.sk - Michal Škop"
 #property link      "https://www.mql5.com/en/users/otazniksk"
 // Internal version: raise it with every change.
-#define PPO_VERSION "1.10"
+#define PPO_VERSION "1.11"
 #property version   PPO_VERSION
 #property description "Places an order from the active PositionPlannerPro box - always asks first."
 #property description "MIT License - free and open source:"
@@ -132,7 +132,8 @@ bool ParseLong(const string s, long &v)
   }
 
 //--- active box published by the indicator --------------------------
-// "PP3|symbol|id|dir|entry|sl|tp|lots|riskMoney|riskPct|pctOk|ticket|locked|riskSet"
+// PPUI_ACT = "PP4|rev|length", PPUI_ACT1, 2, ... = "rev|chunk" (MT5 cuts an object text at 63 characters)
+// data: "symbol|id|dir|entry|sl|tp|lots|ticket|riskSet"
 // sl / tp: exactly "0" = none, otherwise a price that must be > 0.
 struct SBox
   {
@@ -166,28 +167,58 @@ bool ParseLevel(const string s, double &v)
    return v > 0;
   }
 
+string ObjText(const string n) { return ObjectFind(0, n) >= 0 ? ObjectGetString(0, n, OBJPROP_TEXT) : ""; }
+
+// Joins the chunks of one revision. false = not complete (the indicator is just writing them).
+bool JoinChunks(const string &h[], string &raw)
+  {
+   raw = "";
+   long len;
+   if(!ParseLong(h[2], len) || len <= 0 || len > 1000)
+      return false;
+   string rev = h[1] + "|";
+   for(int k = 1; StringLen(raw) < len; k++)
+     {
+      string t = ObjText(ACT_OBJ + IntegerToString(k));
+      if(StringFind(t, rev) != 0 || StringLen(t) <= StringLen(rev))
+         return false;
+      raw += StringSubstr(t, StringLen(rev));
+     }
+   return StringLen(raw) == len;
+  }
+
 bool ReadBox(SBox &b, string &err)
   {
    ZeroMemory(b);
-   string raw = ObjectFind(0, ACT_OBJ) >= 0 ? ObjectGetString(0, ACT_OBJ, OBJPROP_TEXT) : "";
-   if(raw == "")
+   string head = "", raw = "", h[];
+   bool ok = false;
+   for(int i = 0; i < 20 && !ok && !IsStopped(); i++)
+     {
+      if(i > 0)
+         Sleep(25);
+      head = ObjText(ACT_OBJ);
+      if(head == "" || StringSplit(head, '|', h) != 3 || h[0] != "PP4")
+         break;
+      ok = JoinChunks(h, raw);
+     }
+   if(head == "")
      {
       err = "No active PositionPlannerPro box on this chart.\n\nClick a box first (PositionPlannerPro indicator must be on this chart).";
       return false;
      }
-   string f[];
-   int n = StringSplit(raw, '|', f);
-   if(n > 0 && (f[0] == "PP1" || f[0] == "PP2"))
+   string ver = StringSubstr(head, 0, 4);
+   if(ver == "PP1|" || ver == "PP2|" || ver == "PP3|")
      {
-      err = "The PositionPlannerPro indicator on this chart is an older version.\n\nUpdate (recompile) the indicator, then run this script again.";
+      err = "The PositionPlannerPro indicator on this chart is an older version.\n\nUpdate the indicator, then run this script again.";
       return false;
      }
-   if(n != 14 || f[0] != "PP3")
+   string f[];
+   if(!ok || StringSplit(raw, '|', f) != 9)
      {
       err = "Unknown data from the PositionPlannerPro indicator - nothing to place.\n\nIndicator and script versions must match.";
       return false;
      }
-   b.sym = f[1];
+   b.sym = f[0];
    if(b.sym != _Symbol)
      {
       err = StringFormat("The active box belongs to %s, but this chart is %s - nothing to place.", b.sym, _Symbol);
@@ -195,9 +226,9 @@ bool ReadBox(SBox &b, string &err)
      }
    long id, dir, ticket;
    double entry, lots, riskSet;
-   if(!ParseLong(f[2], id) || id <= 0 || id > INT_MAX || !ParseLong(f[3], dir) || (dir != 1 && dir != -1) ||
-      !ParseNum(f[4], entry) || !ParseNum(f[7], lots) || !ParseLong(f[11], ticket) || ticket < 0 ||
-      !ParseNum(f[13], riskSet))
+   if(!ParseLong(f[1], id) || id <= 0 || id > INT_MAX || !ParseLong(f[2], dir) || (dir != 1 && dir != -1) ||
+      !ParseNum(f[3], entry) || !ParseNum(f[6], lots) || !ParseLong(f[7], ticket) || ticket < 0 ||
+      !ParseNum(f[8], riskSet))
      {
       err = "Invalid data from the PositionPlannerPro indicator - nothing to place.";
       return false;
@@ -210,17 +241,17 @@ bool ReadBox(SBox &b, string &err)
    b.entry = entry > 0 ? NormPrice(entry) : 0;
    if(b.entry <= 0)
      {
-      err = StringFormat("Box #%d: entry price %s is not valid - nothing to place.", b.id, f[4]);
+      err = StringFormat("Box #%d: entry price %s is not valid - nothing to place.", b.id, f[3]);
       return false;
      }
-   if(!ParseLevel(f[5], b.sl))
+   if(!ParseLevel(f[4], b.sl))
      {
-      err = StringFormat("Box #%d: stop price %s is not valid - nothing to place.", b.id, f[5]);
+      err = StringFormat("Box #%d: stop price %s is not valid - nothing to place.", b.id, f[4]);
       return false;
      }
-   if(!ParseLevel(f[6], b.tp))
+   if(!ParseLevel(f[5], b.tp))
      {
-      err = StringFormat("Box #%d: target price %s is not valid - nothing to place.", b.id, f[6]);
+      err = StringFormat("Box #%d: target price %s is not valid - nothing to place.", b.id, f[5]);
       return false;
      }
    return true;
