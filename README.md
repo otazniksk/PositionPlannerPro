@@ -1,11 +1,11 @@
-# Position Planner for MetaTrader 5
+# Position Planner Pro for MetaTrader 5
 
 A TradingView-style Long/Short position tool for MetaTrader 5.
 Drag Entry / Stop / Target on the chart, get the lot size for your risk, see how the trade
 would have played out on real bars, link boxes to your real trades, keep statistics and export
 everything to JSON.
 
-![Position Planner – short box with Target hit on DJI](docs/position-planner.png)
+![Position Planner Pro – short box with Target hit on DJI](docs/position-planner.png)
 
 The indicator only draws and calculates: **no DLL, no internet access, it never places or
 modifies any order.** Placing an order from a box is a separate, optional script that always
@@ -15,33 +15,37 @@ asks for confirmation.
 
 | File | What it is |
 |---|---|
-| `MQL5/Indicators/PositionPlanner.mq5` | The position tool (indicator) – source |
-| `MQL5/Indicators/PositionPlanner.ex5` | The same, compiled – ready to use |
-| `MQL5/Scripts/PositionPlannerOrder.mq5` | Optional: places an order from the active box – source |
-| `MQL5/Scripts/PositionPlannerOrder.ex5` | The same, compiled – ready to use |
-
-The `.ex5` files are compiled from the `.mq5` sources in the same folder (MetaEditor, 0 errors,
-0 warnings) and are updated together with them.
+| `MQL5/Indicators/PositionPlannerPro.mq5` | The position tool (indicator) – source |
+| `MQL5/Indicators/PositionPlannerPro.ex5` | The same, compiled – ready to use |
+| `MQL5/Scripts/PositionPlannerProOrder.mq5` | Optional: places an order from the active box – source |
+| `MQL5/Scripts/PositionPlannerProOrder.ex5` | The same, compiled – ready to use |
 
 Each file has an internal version number (`PP_VERSION` in the indicator, `PPO_VERSION` in the
 script), raised with every change. The indicator's version is shown in the chart's indicator
-list, e.g. *PositionPlanner (1.01)*, so you can see which build is running.
+list, e.g. *PositionPlannerPro (1.24)*, so you can see which build is running.
 
 ## Installation
 
 1. In MetaTrader 5: **File → Open Data Folder**.
-2. Copy `PositionPlanner.ex5` into `MQL5\Indicators` (and optionally `PositionPlannerOrder.ex5`
+2. Copy `PositionPlannerPro.ex5` into `MQL5\Indicators` (and optionally `PositionPlannerProOrder.ex5`
    into `MQL5\Scripts`), then right-click the Navigator → **Refresh** (or restart the terminal).
    - Or compile it yourself: copy the `.mq5` files instead, open them in MetaEditor and press
      **Compile** (F7).
-3. Drag **PositionPlanner** from the Navigator onto a chart.
+3. Drag **PositionPlannerPro** from the Navigator onto a chart.
 
 After updating the indicator, check its version in the chart's indicator list (Ctrl+I). If the
 old version still runs, it has to be added again – but **removing the indicator deletes its boxes**
-from the chart. So first click **Export** (or use *Auto backup*), then remove and add the indicator
-and click **Restore** twice. The script needs nothing: it loads the new version every time it runs.
+from the chart. The boxes of the current symbol are saved to the backup file when it is removed, so
+add it again and click **Restore** twice. Boxes of other symbols drawn on the same chart are not
+saved – switch the chart to their symbol and **Export** them first. The script needs nothing: it
+loads the new version every time it runs.
 
-## Position Planner (indicator)
+**Updating from PositionPlanner (1.23 or older):** the old version does not save the boxes when it is
+removed. Enable *Show Export button* in its inputs and click **Export**, then remove it, add
+**PositionPlannerPro** and click **Restore** twice. Never run both on one chart: removing the old one
+deletes the boxes of both. Use the new order script together with the new indicator.
+
+## Position Planner Pro (indicator)
 
 ### Usage
 - Click **Long** or **Short** in the panel, then click on the chart: the box starts at the clicked
@@ -98,6 +102,8 @@ and click **Restore** twice. The script needs nothing: it loads the new version 
   "hits" the missing level.
 - Money is shown only when it can be calculated; otherwise the value is left out (never 0.00).
 - Labels and handles appear only for the hovered or clicked box.
+- The box keeps its exact start and end when you change the timeframe. On a higher timeframe it is
+  drawn (and simulated) on the bars that contain it, back on the lower one it is where you placed it.
 - Boxes belong to the symbol they were drawn on: when the chart switches to another symbol they
   are hidden, and they come back when the chart returns to their symbol. **Clear all** removes
   only the boxes of the current symbol.
@@ -105,7 +111,7 @@ and click **Restore** twice. The script needs nothing: it loads the new version 
 ### Entry alert
 Off by default – enable *Alert when price reaches a box entry* in inputs. When the price the chart is
 built from (Bid, or Last on exchange symbols) crosses the entry of a box while the current time is inside
-the box, the indicator shows an MT5 alert with sound: *PositionPlanner EURUSD M30: Long box 3 entry
+the box, the indicator shows an MT5 alert with sound: *PositionPlannerPro EURUSD M30: Long box 3 entry
 1.09817 reached* (the number is the panel counter `◄ n / total ►`). Optionally also a push
 notification to the MetaTrader app on your phone (enable it in inputs and set your MetaQuotes ID in
 **Tools → Options → Notifications**).
@@ -136,14 +142,15 @@ or editing its levels turns it into a normal simulated box.
 ### Panel
 `Long | Short | Lock | Hide | Stats | Export | Restore | Clear all | Undo | ◄ n / total ►`
 - **Stats**: boxes, triggered, win / loss / break-even / open, win rate, total in R and money
-  (*money n/a* when a counted box has no money result; *n/a* = linked boxes without history).
+  (*n without R* = trades whose R is not known and not counted in the total: no Stop, or a real
+  trade whose Stop was set later; *money n/a* when a counted box has no money result; *n/a* = linked boxes without history).
   *Max drawdown*: the largest fall of the running total (in R and money) from its previous peak,
   closed trades in the order they were closed. The exit time is exact for real trades, the M1
   minute for simulated boxes resolved on M1, otherwise only the bar. Trades whose exit times
   overlap (order unknown) are taken in their worst possible order; the value is then marked
   *(worst case)* – the real drawdown is never higher (in rare cases of several chained overlaps
   it can be lower). R and money are calculated separately. *R n/a* when a
-  closed box has no Stop (no R). *Avg time in trade*: from entry to exit of the
+  closed trade has no known R. *Avg time in trade*: from entry to exit of the
   closed trades – exact for real trades; simulated boxes are measured by bar times, so the value
   is marked `~` (bar precision).
   *Open boxes* lists which boxes are still open (triggered, neither Stop nor Target hit inside
@@ -152,7 +159,8 @@ or editing its levels turns it into a normal simulated box.
 - **◄ ►**: jump between all boxes on the chart.
 - **Export** (enable *Show Export button* in inputs): all boxes (or only locked ones) with their
   results to `MQL5\Files\PositionPlanner\*.json` – for spreadsheets, scripts or AI analysis.
-- **Restore** (shown together with Export): brings boxes back, e.g. after MT5 crashed or was
+- **Restore** (shown with Export or Auto backup enabled, and on a chart without boxes when a backup
+  exists): brings boxes back, e.g. after MT5 crashed or was
   killed and the chart was lost (MT5 saves charts and their objects only on a normal exit).
   It takes the newest backup or full export of the chart's symbol and timeframe that has boxes
   not on the chart yet. The first click shows the file and how many boxes it would add (in the
@@ -163,7 +171,8 @@ or editing its levels turns it into a normal simulated box.
   is restored as a normal box (its position id means nothing here); if its real Stop / Target was
   already past the entry (trailing, break-even) it is skipped. Files written before version 1.08
   have no account and are taken as this account's.
-- **Auto backup** (input, off by default): after every change the boxes of the chart are saved
+- **Auto backup** (input, off by default; removing the indicator always saves the boxes): after
+  every change the boxes of the chart are saved
   to `MQL5\Files\PositionPlanner\backup\<account>_<symbol>_<TF>.json`. The file is written to a
   temporary file first and checked, so a crash while saving never destroys the last good backup;
   a failed save is retried after 5 s. If a backup holds boxes that are not on the chart (a lost
@@ -181,6 +190,11 @@ The indicator works with the data MT5 gives an indicator, so some values are clo
   rate; results in R are not affected.
 - **Simulation uses chart bars** (Bid). A short position really closes at Ask, so in the
   simulation its Stop is hit about one spread later and its Target one spread earlier.
+- **Price gaps** are not simulated: an entry that the price jumped over between two bars counts as
+  not reached, and a Stop jumped over is valued at the Stop price, although a real order would be
+  filled at the next price.
+- **Boxes over a weekend**: the future part of the chart has no trading breaks, so a box drawn across
+  a weekend or a session break covers fewer bars once the real bars arrive.
 - **Real trade boxes** are made for hedging accounts. On netting accounts a position reversal
   (one deal closing and opening the opposite side) is not split into its parts.
 - A real trade box finds its open position by the position ticket; brokers that reopen
@@ -195,11 +209,11 @@ right-click menu are temporarily disabled, so you can never move a real SL/TP by
 - Default SL (0 = auto 1.5 × ATR14), default R:R, box width in bars, pip size mode, snap
 - Colors, zone / trade area opacity, font size, panel corner and offsets, show Undo button (on by
   default)
-- Show Export (and Restore) button, export only locked boxes, auto backup
+- Show Export button (with Restore), export only locked boxes, auto backup
 - Entry alert (popup + sound) and push notification, both off by default
 - Debug log
 
-## Position Planner Order (optional script)
+## Position Planner Pro Order (optional script)
 
 Places an order from the **active** (clicked) box on the chart. It always asks twice:
 
@@ -220,8 +234,11 @@ Places an order from the **active** (clicked) box on the chart. It always asks t
    there is deliberately no key for Send. Without a click the dialog closes after 60 s without
    sending. While the dialog is open the indicator ignores clicks on the chart and on its panel
    and all keys except Esc (no Delete), and the chart does not scroll, so the box being confirmed
-   cannot be changed by a stray click. The dialog grows with long texts and with Windows display
-   scaling. It needs PositionPlanner 1.22 or newer running on the chart: with an older indicator, or when
+   cannot be changed by a stray click. A highlighted warning is shown when an open order or position
+   with the comment of this box already exists (box numbers are per chart, so it can also come from
+   another chart), and when the real risk is more than 5 % above the risk set in the inputs (e.g.
+   minimum lot, or a market order far from the box entry). The dialog grows with long texts and with Windows display
+   scaling. It needs PositionPlannerPro running on the chart: with an older indicator, or when
    the dialog cannot be drawn (e.g. the chart is too small), the script asks with the classic
    Windows Yes / No box instead (No is the default).
 
@@ -239,11 +256,13 @@ Before anything is sent the script checks:
   merged into it and the box Stop / Target would apply to the whole position); for a pending
   order the confirmation warns that it merges if a position exists when it fills
 
-After **Yes** the box and the price are read again. If the box changed, the price moved more than
+After **Send** the box and the price are read again. If the box changed, the price moved more than
 the allowed points (market) or crossed the entry (pending), the confirmation is shown again with
 the updated values. A partial market fill is reported with the real filled volume.
+When the server gives no clear answer (timeout, lost connection), the script says *Result unknown* –
+check the Trade tab before sending again, the order may have been placed.
 
-Tip: Navigator → Scripts → *PositionPlannerOrder* → right-click → **Set hotkey**.
+Tip: Navigator → Scripts → *PositionPlannerProOrder* → right-click → **Set hotkey**.
 
 ## License
 

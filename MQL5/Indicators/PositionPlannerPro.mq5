@@ -1,5 +1,5 @@
 //+------------------------------------------------------------------+
-//|                                              PositionPlanner.mq5 |
+//|                                           PositionPlannerPro.mq5 |
 //|                    Copyright 2026, otaznik.sk - Michal Škop      |
 //|                       https://www.mql5.com/en/users/otazniksk    |
 //+------------------------------------------------------------------+
@@ -42,7 +42,7 @@
 #property copyright   "Copyright 2026, otaznik.sk - Michal Škop"
 #property link        "https://www.mql5.com/en/users/otazniksk"
 // Internal version: raise it with every change (shown in the chart's indicator list).
-#define PP_VERSION "1.23"
+#define PP_VERSION "1.24"
 #property version     PP_VERSION
 #property description "TradingView-style Long/Short position planner: draw boxes, drag Entry/Stop/Target,"
 #property description "lot size by risk, R:R, trade result simulated on real bars, statistics, navigation, JSON export."
@@ -141,8 +141,10 @@ struct SPos
    double   entry;
    double   sl;
    double   tp;
-   datetime t1;
+   datetime t1;       // edges as drawn: bars of the chart's timeframe
    datetime t2;
+   datetime o1;       // edges as placed - kept exactly when the timeframe changes
+   datetime o2;
    bool     locked;
    long     ticket;   // >0 = box linked to a real position (results from account history)
   };
@@ -160,6 +162,7 @@ struct SCalc
    double   slPips;
    double   tpPips;
    double   rr;
+   double   budget;    // risk set in the inputs, in money (0 = fixed lots / linked box)
   };
 
 struct SDrag
@@ -302,7 +305,7 @@ bool KnownPart(const string part)
    return part == "ZP" || part == "ZL" || part == "E" || part == "SL" || part == "TP" ||
           part == "RT" || part == "RS" || part == "RE" || part == "ZR" || part == "PL" ||
           part == "H1" || part == "H2" || part == "H3" || part == "H4" ||
-          part == "TK" || part == "SY";
+          part == "TK" || part == "SY" || part == "TM";
   }
 
 bool IsIn(const int &arr[], const int v)
@@ -430,6 +433,7 @@ void Calc(const SPos &p, SCalc &c)
       double money = (InpRiskMode == RISK_MONEY) ? InpRiskValue
                      : ((InpRiskMode == RISK_PCT_EQUITY) ? eq : bal) * InpRiskValue / 100.0;
       raw = money / lossLot;
+      c.budget = money;
      }
    // zero / negative risk budget (inputs, balance) -> no lot size, never the minimum lot
    if(!MathIsValidNumber(raw) || raw <= 0)
@@ -1261,7 +1265,7 @@ void SimTrade(const SPos &p, STrade &tr)
         }
       return;
      }
-   datetime tEnd = MathMin(p.t2, TimeCurrent());
+   datetime tEnd = MathMin(p.o2, TimeCurrent());   // the real end, not the (wider) bar of a higher timeframe
    if(tEnd < p.t1)
       return;
    MqlRates r[];
@@ -1334,6 +1338,26 @@ void SimTrade(const SPos &p, STrade &tr)
          return;
         }
      }
+  }
+
+// Result in R (multiples of the initial risk). Returns false when it is not known: no Stop, or a
+// real trade whose Stop was set later (the initial risk is unknown).
+bool RMultiple(const SPos &p, const STrade &tr, double &r)
+  {
+   r = 0;
+   if(tr.unknown || !tr.triggered || IsNone(p.sl, p.entry))
+      return false;
+   double px = tr.exitPrice;
+   if(tr.real)
+     {
+      SReal d;
+      if(!GetReal(p.ticket, d) || d.slLater)
+         return false;
+      if(d.open && d.volOut > 0 && d.volIn > 0)   // part closed: each part at its own price
+         px = (d.exitPrice * d.volOut + tr.exitPrice * (d.volIn - d.volOut)) / d.volIn;
+     }
+   r = (px - p.entry) * p.dir / MathAbs(p.entry - p.sl);
+   return true;
   }
 
 // Darker area from entry to the exit / current price + dashed path line.
@@ -1656,9 +1680,50 @@ void SyncSymbolObj(const SPos &p)
       ObjectSetString(0, n, OBJPROP_TEXT, _Symbol);
   }
 
+// Edges of the box as placed ("t1|t2"), stored in a hidden label. The drawn objects only hold
+// times rounded to the bars of the current timeframe.
+void SyncTimeObj(const SPos &p)
+  {
+   string n = ObjName(p, "TM");
+   if(ObjectFind(0, n) < 0)
+     {
+      ObjectCreate(0, n, OBJ_LABEL, 0, 0, 0);
+      ObjectSetInteger(0, n, OBJPROP_XDISTANCE, -1000);
+      ObjectSetInteger(0, n, OBJPROP_SELECTABLE, false);
+      ObjectSetInteger(0, n, OBJPROP_HIDDEN, true);
+      ObjectSetInteger(0, n, OBJPROP_TIMEFRAMES, OBJ_NO_PERIODS);
+     }
+   string v = StringFormat("%I64d|%I64d", (long)p.o1, (long)p.o2);
+   if(ObjectGetString(0, n, OBJPROP_TEXT) != v)
+      ObjectSetString(0, n, OBJPROP_TEXT, v);
+  }
+
+// Drawn edges (t1, t2) from the placed ones (o1, o2): the bars that contain them.
+void ViewTimes(SPos &p)
+  {
+   int      ps = PeriodSeconds();
+   datetime t0 = iTime(_Symbol, _Period, 0);
+   p.t1 = p.o1;
+   p.t2 = p.o2;
+   if(t0 == 0 || ps <= 0)
+      return;                  // history not ready - done again in OnCalculate
+   p.t1 = BarStart(p.o1);
+   // start inside a gap (weekend, session break) -> the first bar after it
+   if(p.o1 < t0 && ps <= 604800 && (long)p.o1 >= (long)p.t1 + ps)
+     {
+      int sh = iBarShift(_Symbol, _Period, p.t1, false);
+      if(sh > 0)
+         p.t1 = iTime(_Symbol, _Period, sh - 1);
+     }
+   p.t2 = BarStart(p.o2);
+   if(p.t2 <= p.t1)            // the whole box inside one bar of a higher timeframe
+      p.t2 = (datetime)((long)p.t1 + ps);
+  }
+
 void DrawPos(const SPos &p)
   {
    SyncTicketObj(p);
+   SyncTimeObj(p);
    SyncSymbolObj(p);
    DrawRect(ObjName(p, "ZP"), p.t1, p.entry, p.t2, p.tp, cZoneTP);
    DrawRect(ObjName(p, "ZL"), p.t1, p.entry, p.t2, p.sl, cZoneSL);
@@ -1675,10 +1740,11 @@ void DrawPos(const SPos &p)
       PublishActive();
   }
 
-//--- active box for the companion script PositionPlannerOrder -------
+//--- active box for the companion script PositionPlannerProOrder -------
 // Hidden label PPUI_ACT holds the active box (the indicator never trades; the script reads
 // this, asks for confirmation and places the order):
-// "PP2|symbol|id|dir|entry|sl|tp|lots|riskMoney|riskPct|pctOk|ticket|locked"  (empty = no active box)
+// "PP3|symbol|id|dir|entry|sl|tp|lots|riskMoney|riskPct|pctOk|ticket|locked|riskSet"  (empty = no active box)
+// riskSet: risk from the inputs in money, 0 = fixed lots
 // sl / tp: exactly "0" = none, otherwise the price as is (a price <= 0 is invalid - the script refuses it)
 string ActObj() { return UIP + "ACT"; }
 
@@ -1701,12 +1767,12 @@ void PublishActive()
       SPos p = g_pos[i];
       SCalc c;
       Calc(p, c);
-      txt = StringFormat("PP2|%s|%d|%d|%s|%s|%s|%s|%.2f|%.4f|%d|%I64d|%d", _Symbol, p.id, p.dir,
+      txt = StringFormat("PP3|%s|%d|%d|%s|%s|%s|%s|%.2f|%.4f|%d|%I64d|%d|%.2f", _Symbol, p.id, p.dir,
                          DoubleToString(p.entry, _Digits),
                          IsNone(p.sl, p.entry) ? "0" : DoubleToString(p.sl, _Digits),
                          IsNone(p.tp, p.entry) ? "0" : DoubleToString(p.tp, _Digits),
                          c.ok ? DoubleToString(c.lots, LotDigits()) : "0",
-                         c.risk, c.riskPct, c.pctOk ? 1 : 0, p.ticket, p.locked ? 1 : 0);
+                         c.risk, c.riskPct, c.pctOk ? 1 : 0, p.ticket, p.locked ? 1 : 0, c.budget);
      }
    if(ObjectGetString(0, o, OBJPROP_TEXT) != txt)
       ObjectSetString(0, o, OBJPROP_TEXT, txt);
@@ -1989,7 +2055,7 @@ void UpdateStats()
          ObjectSetInteger(0, STATS_OBJ, OBJPROP_TIMEFRAMES, OBJ_NO_PERIODS);
       return;
      }
-   int n = ArraySize(g_pos), trig = 0, tp = 0, sl = 0, be = 0, open = 0, unk = 0;
+   int n = ArraySize(g_pos), trig = 0, tp = 0, sl = 0, be = 0, open = 0, unk = 0, noR = 0;
    double totR = 0, totUsd = 0;
    bool   usdOk = true;   // every counted trade has a money result
    datetime cT[], cB[];    // closed trades: exit time interval (from, to), R, money, money known
@@ -2033,8 +2099,11 @@ void UpdateStats()
                sl++;
             else
                be++;
-      double rMul = !IsNone(p.sl, p.entry) ? (tr.exitPrice - p.entry) * p.dir / MathAbs(p.entry - p.sl) : 0;
+      double rMul = 0;
+      bool   rOk  = RMultiple(p, tr, rMul);
       totR += rMul;
+      if(!rOk)
+         noR++;
       double mon = 0;
       bool   monOk = true;
       if(tr.real)
@@ -2065,8 +2134,8 @@ void UpdateStats()
          ArrayResize(cR, m + 1);
          ArrayResize(cM, m + 1);
          ArrayResize(cOk, m + 1);
-         if(IsNone(p.sl, p.entry))
-            ddRok = false;          // no stop -> no R for this trade -> no drawdown in R
+         if(!rOk)
+            ddRok = false;          // R of this trade not known -> no drawdown in R
          cT[m] = tA;
          cB[m] = tB;
          cR[m] = rMul;
@@ -2122,7 +2191,8 @@ void UpdateStats()
               (unk > 0 ? StringFormat("%sn/a %d", sep, unk) : "");
    lines[1] = StringFormat("Win %d%sLoss %d%sBE %d%sopen %d", tp, sep, sl, sep, be, sep, open);
    lines[2] = (tp + sl) > 0 ? StringFormat("Win rate  %.1f %%", 100.0 * tp / (tp + sl)) : "Win rate  -";
-   lines[3] = StringFormat("Total  %s%.2f R%s", totR >= 0 ? "+" : "", totR, sep) +
+   lines[3] = "Total  " + (trig > 0 && noR == trig ? "R n/a" : StringFormat("%s%.2f R", totR >= 0 ? "+" : "", totR) +
+                           (noR > 0 ? StringFormat(" (%d without R)", noR) : "")) + sep +
               (usdOk ? StringFormat("%s%.2f %s", totUsd >= 0 ? "+" : "", totUsd, cur) : "money n/a");
    lines[4] = nc > 0 ? "Max drawdown  " + (ddRok ? StringFormat("-%.2f R", ddR) : "R n/a") + sep +
                        (ddMOk ? StringFormat("-%.2f %s", ddM, cur) : "money n/a") +
@@ -2191,12 +2261,12 @@ string SafeFileName(const string v)
 // Export statistics accumulator (all / trade / manual). Sums are kept unrounded.
 struct SExpStat
   {
-   int    boxes, trig, tp, sl, be, open, unk;
+   int    boxes, trig, tp, sl, be, open, unk, noR;
    double totR, totUsd;
    bool   usdMissing;   // some counted trade has no money result -> total unknown
   };
 
-void StatAdd(SExpStat &st, const STrade &tr, const double rMul, const double plRaw, const bool plOk)
+void StatAdd(SExpStat &st, const STrade &tr, const bool rOk, const double rMul, const double plRaw, const bool plOk)
   {
    st.boxes++;
    if(tr.unknown)
@@ -2209,6 +2279,8 @@ void StatAdd(SExpStat &st, const STrade &tr, const double rMul, const double plR
    if(!plOk)
       st.usdMissing = true;
    st.trig++;
+   if(!rOk)
+      st.noR++;
    if(!tr.closed)
       st.open++;
    else
@@ -2233,7 +2305,8 @@ string StatJson(const SExpStat &st, const string ind)
    r += ind + "  \"break_even\": " + IntegerToString(st.be) + ",\n";
    r += ind + "  \"open\": " + IntegerToString(st.open) + ",\n";
    r += ind + "  \"win_rate_percent\": " + ((st.tp + st.sl) > 0 ? JNum(100.0 * st.tp / (st.tp + st.sl), 1) : "null") + ",\n";
-   r += ind + "  \"total_r\": " + JNum(st.totR, 4) + ",\n";
+   r += ind + "  \"total_r\": " + (st.trig > 0 && st.noR == st.trig ? "null" : JNum(st.totR, 4)) + ",\n";
+   r += ind + "  \"without_r\": " + IntegerToString(st.noR) + ",\n";
    r += ind + "  \"unavailable\": " + IntegerToString(st.unk) + ",\n";
    r += ind + "  \"total_pnl_money\": " + (st.usdMissing ? "null" : JNum(Money2(st.totUsd), 2)) + "\n";
    r += ind + "}";
@@ -2264,7 +2337,7 @@ void ExportJson(const int onlyId = 0)
    int h = FileOpen(file, FILE_WRITE | FILE_TXT | FILE_ANSI, 0, CP_UTF8);
    if(h == INVALID_HANDLE)
      {
-      Alert("PositionPlanner: export failed, error ", GetLastError());
+      Alert("PositionPlannerPro: export failed, error ", GetLastError());
       return;
      }
    string cur = AccountInfoString(ACCOUNT_CURRENCY);
@@ -2330,17 +2403,17 @@ void ExportJson(const int onlyId = 0)
             else
                status = tr.state > 0 ? "target_hit" : "stop_hit";
       bool   hasRisk = !IsNone(p.sl, p.entry);
-      double risk = MathAbs(p.entry - p.sl);
-      double rMul = (tr.triggered && hasRisk) ? (tr.exitPrice - p.entry) * p.dir / risk : 0;
+      double rMul = 0;
+      bool   rOk  = RMultiple(p, tr, rMul);
       // unrounded money for the statistics, rounded to cents only for the per-box field
       double plRaw = tr.real ? tr.pnl : ((tr.triggered && c.ok) ? MoneyPerLot(p.dir, p.entry, tr.exitPrice) * c.lots : 0);
       double pl    = Money2(plRaw);
       bool plOk = tr.real || c.ok;
-      StatAdd(stAll, tr, rMul, plRaw, plOk);
+      StatAdd(stAll, tr, rOk, rMul, plRaw, plOk);
       if(p.ticket > 0)
-         StatAdd(stTrade, tr, rMul, plRaw, plOk);
+         StatAdd(stTrade, tr, rOk, rMul, plRaw, plOk);
       else
-         StatAdd(stManual, tr, rMul, plRaw, plOk);
+         StatAdd(stManual, tr, rOk, rMul, plRaw, plOk);
 
       string b = (cnt > 0 ? "," : "") + "\n    {\n";
       b += "      \"id\": " + IntegerToString(p.id) + ",\n";
@@ -2358,8 +2431,8 @@ void ExportJson(const int onlyId = 0)
          b += "      \"stop_set_later\": " + ((gotR && rx.slLater && hasRisk) ? "true" : "false") + ",\n";
          b += "      \"target_set_later\": " + ((gotR && rx.tpLater && !IsNone(p.tp, p.entry)) ? "true" : "false") + ",\n";
       }
-      b += "      \"time_start\": " + JTime(p.t1) + ",\n";
-      b += "      \"time_end\": " + JTime(p.t2) + ",\n";
+      b += "      \"time_start\": " + JTime(p.o1) + ",\n";
+      b += "      \"time_end\": " + JTime(p.o2) + ",\n";
       b += "      \"stop_distance\": " + JNum(c.slPips, 1) + ",\n";
       b += "      \"target_distance\": " + JNum(c.tpPips, 1) + ",\n";
       b += "      \"risk_reward\": " + ((hasRisk && !IsNone(p.tp, p.entry)) ? JNum(c.rr, 4) : "null") + ",\n";
@@ -2374,7 +2447,7 @@ void ExportJson(const int onlyId = 0)
       b += "        \"exit_time\": " + ((tr.triggered && tr.closed) ? JTime(tr.real ? tr.tOutExact : tr.tOut) : "null") + ",\n";
       b += "        \"time_precision\": " + (tr.triggered ? JStr(tr.real ? "exact" : "bar") : "null") + ",\n";
       b += "        \"exit_price\": " + (tr.triggered ? JNum(tr.exitPrice, _Digits) : "null") + ",\n";
-      b += "        \"r_multiple\": " + ((tr.triggered && hasRisk) ? JNum(rMul, 4) : "null") + ",\n";
+      b += "        \"r_multiple\": " + (rOk ? JNum(rMul, 4) : "null") + ",\n";
       b += "        \"pnl_money\": " + (tr.triggered && (c.ok || tr.real) ? JNum(pl, 2) : "null") + ",\n";
       b += "        \"pnl_includes_costs\": " + (tr.real ? "true" : "false") + ",\n";
       b += "        \"real_volume\": " + (tr.real ? JNum(tr.volume, ld) : "null") + ",\n";
@@ -2392,8 +2465,8 @@ void ExportJson(const int onlyId = 0)
    FileClose(h);
 
    string full = TerminalInfoString(TERMINAL_DATA_PATH) + "\\MQL5\\Files\\" + file;
-   Print("PositionPlanner: exported ", cnt, " box(es) to ", full);
-   Alert("PositionPlanner: exported ", cnt, " box(es) -> ", full);   // one line: Alert shows only the first line
+   Print("PositionPlannerPro: exported ", cnt, " box(es) to ", full);
+   Alert("PositionPlannerPro: exported ", cnt, " box(es) -> ", full);   // one line: Alert shows only the first line
   }
 
 // Position ids sorted by box start time (oldest first).
@@ -2406,7 +2479,7 @@ void SortedIds(int &ids[])
    for(int i = 0; i < n; i++)
      {
       ids[i] = g_pos[i].id;
-      tm[i]  = g_pos[i].t1;
+      tm[i]  = g_pos[i].o1;
      }
    for(int i = 1; i < n; i++)   // insertion sort (few boxes)
      {
@@ -2581,6 +2654,8 @@ bool BoxFromTrade(const int x, const int y, SPos &p)
       p.t2 = BarStart(r.tOut);
    if(p.t2 <= p.t1)
       p.t2 = (datetime)((long)p.t1 + ps);
+   p.o1 = r.tIn;               // exact times, so the box fits on every timeframe
+   p.o2 = r.open ? p.t2 : (datetime)MathMax((long)r.tOut, (long)r.tIn + 1);
    Dbg(StringFormat("box from deal #%I64u position #%I64d", best, posId));
    return true;
   }
@@ -2634,6 +2709,8 @@ void NewPos(const int dir, const datetime tc, const double price)
    p.t2 = SnapTime((datetime)((long)p.t1 + bars * ps));
    if(p.t2 <= p.t1)
       p.t2 = (datetime)((long)p.t1 + bars * ps);
+   p.o1 = p.t1;
+   p.o2 = p.t2;
 
    int n = ArraySize(g_pos);
    ArrayResize(g_pos, n + 1);
@@ -2811,7 +2888,7 @@ void DeleteSelected()
   }
 
 //+------------------------------------------------------------------+
-//| Undo (Ctrl+Z): snapshots of all boxes of this symbol              |
+//| Undo button: snapshots   of all boxes of this symbol              |
 //+------------------------------------------------------------------+
 #define UNDO_MAX 30
 SPos g_undoBuf[];   // snapshots stored one after another
@@ -2966,13 +3043,13 @@ void CheckEntryAlerts()
       for(int k = 0; k < ArraySize(ids); k++)
          if(ids[k] == p.id)
             num = k + 1;
-      string msg = StringFormat("PositionPlanner %s %s: %s box %d entry %s reached",
+      string msg = StringFormat("PositionPlannerPro %s %s: %s box %d entry %s reached",
                                 _Symbol, TfName(), p.dir > 0 ? "Long" : "Short", num,
                                 DoubleToString(p.entry, _Digits));
       if(InpAlertEntry)
          Alert(msg);
       if(InpAlertPush && !SendNotification(msg))
-         Print("PositionPlanner: push notification failed (", GetLastError(),
+         Print("PositionPlannerPro: push notification failed (", GetLastError(),
                ") - set MetaQuotes ID in Tools > Options > Notifications");
       Dbg("entry alert id=" + IntegerToString(p.id));
      }
@@ -3379,6 +3456,11 @@ void DoDrag(const int x, const int y)
    // has the ticket - comparing with the previous step would re-link it). Moving the box in
    // time unlinks it too; changing only the width keeps the link.
    const SPos s0 = g_drag.start;
+   // only an edge that was really moved gets the bar time of this timeframe
+   p.o1 = p.t1 != s0.t1 ? p.t1 : s0.o1;
+   p.o2 = p.t2 != s0.t2 ? p.t2 : s0.o2;
+   if(p.o2 <= p.o1)
+      p.o2 = p.t2;
    if(s0.ticket > 0 &&
       (!IsNone(p.entry, s0.entry) || !IsNone(p.sl, s0.sl) || !IsNone(p.tp, s0.tp) || p.dir != s0.dir ||
        (g_drag.hit == HIT_BODY && p.t1 != s0.t1)))
@@ -3386,6 +3468,7 @@ void DoDrag(const int x, const int y)
       if(p.ticket > 0)
          Dbg(StringFormat("id=%d unlinked from position (box edited)", p.id));
       p.ticket = 0;
+      p.o2     = p.t2;   // simulated from now on: up to the edge as drawn
      }
    if(p.dir != g_pos[i].dir)
      {
@@ -3489,14 +3572,19 @@ void LoadFromChart()
       string nTK = ObjName(p, "TK");
       if(ObjectFind(0, nTK) >= 0)
          p.ticket = StringToInteger(ObjectGetString(0, nTK, OBJPROP_TEXT));
-      p.t1     = SnapTime(p.t1);   // fix boxes saved with off-bar times
-      p.t2     = SnapTime(p.t2);
-      if(p.t2 < p.t1)
+      // edges as placed; boxes from versions before 1.24 have only the drawn times
+      p.o1 = MathMin(p.t1, p.t2);
+      p.o2 = MathMax(p.t1, p.t2);
+      string nTM = ObjName(p, "TM"), tm[];
+      if(ObjectFind(0, nTM) >= 0 && StringSplit(ObjectGetString(0, nTM, OBJPROP_TEXT), '|', tm) == 2 &&
+         StringToInteger(tm[0]) > 0 && StringToInteger(tm[1]) > StringToInteger(tm[0]))
         {
-         datetime t = p.t1;
-         p.t1 = p.t2;
-         p.t2 = t;
+         p.o1 = (datetime)StringToInteger(tm[0]);
+         p.o2 = (datetime)StringToInteger(tm[1]);
         }
+      if(p.o2 <= p.o1)             // collapsed by an older version on a high timeframe
+         p.o2 = (datetime)((long)p.o1 + PeriodSeconds());
+      ViewTimes(p);
       // hidden by the user (Hide button), not by a symbol change
       if(userHidden)
          anyHidden = true;
@@ -3504,7 +3592,14 @@ void LoadFromChart()
         {
          SReal r;
          if(LoadReal(p.ticket, r) && r.dir == p.dir)
+           {
             ApplyRealLevels(p, r);   // linked box: levels always from the account history
+            if(!r.open && p.o2 < r.tOut)
+              {
+               p.o2 = r.tOut;        // closed meanwhile: the box reaches to the exit
+               ViewTimes(p);
+              }
+           }
         }
 
       int n = ArraySize(g_pos);
@@ -3583,7 +3678,7 @@ string BoxesSig()
       SPos p = g_pos[i];
       r += StringFormat("%d|%d|%s|%s|%s|%I64d|%I64d|%d|%I64d;", p.id, p.dir,
                         DoubleToString(p.entry, _Digits), DoubleToString(p.sl, _Digits), DoubleToString(p.tp, _Digits),
-                        (long)p.t1, (long)p.t2, p.locked, p.ticket);
+                        (long)p.o1, (long)p.o2, p.locked, p.ticket);
      }
    return r;
   }
@@ -3592,7 +3687,7 @@ bool SameBoxLv(const SPos &a, const SPos &b)
   {
    if(a.ticket > 0 || b.ticket > 0)
       return a.ticket == b.ticket;
-   return a.dir == b.dir && a.t1 == b.t1 && a.t2 == b.t2 &&
+   return a.dir == b.dir && a.o1 == b.o1 && a.o2 == b.o2 &&
           MathAbs(a.entry - b.entry) < _Point * 0.5 && MathAbs(a.sl - b.sl) < _Point * 0.5 &&
           MathAbs(a.tp - b.tp) < _Point * 0.5;
   }
@@ -3615,7 +3710,7 @@ datetime JParseTime(string v)
    return StringToTime(v);
   }
 
-// Reads the boxes of a PositionPlanner export / backup file (our own one-key-per-line format;
+// Reads the boxes of a PositionPlannerPro export / backup file (our own one-key-per-line format;
 // boxes are the objects at depth 3 of "boxes"). The whole file is rejected when it is not
 // complete (truncated), not for this symbol, or any box is incomplete / invalid.
 // lockedOnly = export of locked boxes only. Linked boxes of another account lose the link.
@@ -3773,6 +3868,8 @@ bool ReadBoxesFile(const string file, SPos &out[], string &err, bool &lockedOnly
             bad = true;
             break;
            }
+         b.o1 = b.t1;
+         b.o2 = b.t2;
          int n = ArraySize(out);
          ArrayResize(out, n + 1);
          out[n] = b;
@@ -3795,7 +3892,7 @@ bool ReadBoxesFile(const string file, SPos &out[], string &err, bool &lockedOnly
    if(!symOk)
      {
       ArrayResize(out, 0);
-      err = "not a PositionPlanner file";
+      err = "not a PositionPlannerPro file";
       return false;
      }
    // position ids of another account / server mean nothing here -> normal boxes. Older files
@@ -3813,7 +3910,7 @@ bool ReadBoxesFile(const string file, SPos &out[], string &err, bool &lockedOnly
             if((!IsNone(x.sl, x.entry) && (x.dir > 0 ? x.sl >= x.entry : x.sl <= x.entry)) ||
                (!IsNone(x.tp, x.entry) && (x.dir > 0 ? x.tp <= x.entry : x.tp >= x.entry)))
               {
-               Print("PositionPlanner: restore skips a box of another account (its real stop / target is past the entry)");
+               Print("PositionPlannerPro: restore skips a box of another account (its real stop / target is past the entry)");
                continue;
               }
            }
@@ -3897,7 +3994,7 @@ string FindRestoreFile(int &total, int &fresh)
       bool lockedOnly;
       if(!ReadBoxesFile(cand[i], bx, err, lockedOnly))
         {
-         Print("PositionPlanner: restore skips ", cand[i], " - ", err);
+         Print("PositionPlannerPro: restore skips ", cand[i], " - ", err);
          continue;
         }
       if(lockedOnly)
@@ -3923,7 +4020,7 @@ void RestoreClick()
       bool lockedOnly;
       if(!ReadBoxesFile(g_restFile, bx, err, lockedOnly))
         {
-         Alert("PositionPlanner: restore failed - ", g_restFile, ": ", err);
+         Alert("PositionPlannerPro: restore failed - ", g_restFile, ": ", err);
          g_restFile = "";
          return;
         }
@@ -3935,6 +4032,7 @@ void RestoreClick()
          SPos p = bx[k];
          if(OnChartAlready(p))
             continue;
+         ViewTimes(p);
          p.id = g_nextId++;      // new id: old ids may belong to other boxes now
          int n = ArraySize(g_pos);
          ArrayResize(g_pos, n + 1);
@@ -3944,7 +4042,7 @@ void RestoreClick()
         }
       if(added == 0)
          UndoDiscardLast();
-      Print("PositionPlanner: restored ", added, " box(es) from ", g_restFile);
+      Print("PositionPlannerPro: restored ", added, " box(es) from ", g_restFile);
       g_restFile = "";
       UpdatePanel();
       ChartRedraw();
@@ -3955,14 +4053,14 @@ void RestoreClick()
    if(g_restFile == "")
      {
       g_restArmed = 0;
-      Alert("PositionPlanner: nothing to restore for ", _Symbol, " ", TfName(),
+      Alert("PositionPlannerPro: nothing to restore for ", _Symbol, " ", TfName(),
             " - no backup / export with boxes that are not on the chart yet");
       return;
      }
    g_restArmed = GetTickCount();
    g_restTotal = total;
    g_restFresh = fresh;
-   Print(StringFormat("PositionPlanner: Restore armed - %d of %d box(es) from %s", fresh, total, g_restFile));
+   Print(StringFormat("PositionPlannerPro: Restore armed - %d of %d box(es) from %s", fresh, total, g_restFile));
   }
 
 bool WStr(const int h, const string v, bool &ok)
@@ -4009,8 +4107,8 @@ bool WriteBackup(const string file)
       b += "      \"entry\": " + JNum(p.entry, _Digits) + ",\n";
       b += "      \"stop\": " + (IsNone(p.sl, p.entry) ? "null" : JNum(p.sl, _Digits)) + ",\n";
       b += "      \"target\": " + (IsNone(p.tp, p.entry) ? "null" : JNum(p.tp, _Digits)) + ",\n";
-      b += "      \"time_start\": " + JTime(p.t1) + ",\n";
-      b += "      \"time_end\": " + JTime(p.t2) + "\n";
+      b += "      \"time_start\": " + JTime(p.o1) + ",\n";
+      b += "      \"time_end\": " + JTime(p.o2) + "\n";
       b += "    }";
       WStr(h, b, ok);
       cnt++;
@@ -4046,7 +4144,7 @@ void PrunePrev()
 // Every saved field equal (direction, levels, times, lock, link)?
 bool SameBoxFull(const SPos &a, const SPos &b)
   {
-   return a.dir == b.dir && a.t1 == b.t1 && a.t2 == b.t2 && a.locked == b.locked && a.ticket == b.ticket &&
+   return a.dir == b.dir && a.o1 == b.o1 && a.o2 == b.o2 && a.locked == b.locked && a.ticket == b.ticket &&
           MathAbs(a.entry - b.entry) < _Point * 0.5 && MathAbs(a.sl - b.sl) < _Point * 0.5 &&
           MathAbs(a.tp - b.tp) < _Point * 0.5;
   }
@@ -4116,7 +4214,7 @@ void MaybeBackup()
          string gen = NewPrevName();
          if(gen == "" || !FileCopy(file, 0, gen, 0))
            {
-            Print("PositionPlanner: backup not written - could not keep the previous backup, error ", GetLastError());
+            Print("PositionPlannerPro: backup not written - could not keep the previous backup, error ", GetLastError());
             g_bakRetry = GetTickCount() | 1;
             return;              // the old backup stays untouched
            }
@@ -4133,7 +4231,7 @@ void MaybeBackup()
    else
      {
       g_bakRetry = GetTickCount() | 1;   // the old backup stays; try again in 5 s
-      Print("PositionPlanner: backup failed, error ", GetLastError());
+      Print("PositionPlannerPro: backup failed, error ", GetLastError());
      }
   }
 
@@ -4159,7 +4257,7 @@ int OnInit()
    if(ObjectFind(0, MenuObj()) >= 0)
       ObjectSetInteger(0, MenuObj(), OBJPROP_TIMEFRAMES, OBJ_NO_PERIODS);
    if(InpRiskValue <= 0)
-      Print("PositionPlanner: risk value must be > 0");
+      Print("PositionPlannerPro: risk value must be > 0");
 
    ZeroMemory(g_drag);
    g_inst = IntegerToString((long)(GetMicrosecondCount() % 1000000000));
@@ -4169,10 +4267,11 @@ int OnInit()
    ChartSetInteger(0, CHART_EVENT_MOUSE_MOVE, true);
    LoadFromChart();
    if(!InpShowExport)
-     {
       DropButton("EXPORT");
+   // Restore: with Export or Auto backup, or when the chart is empty and a backup is waiting
+   // (e.g. the indicator was removed and added again)
+   if(!InpShowExport && !InpAutoBackup && !(ArraySize(g_pos) == 0 && FileIsExist(BakBase() + ".json")))
       DropButton("RESTORE");
-     }
    if(!InpShowUndo)
      {
       DropButton("UNDO");
@@ -4225,6 +4324,13 @@ void OnDeinit(const int reason)
    // the new instance is already running and reuses these objects.
    if(reason == REASON_REMOVE)
      {
+      // the boxes are deleted with the indicator -> always keep them in the backup file first
+      if(ArraySize(g_pos) > 0)
+        {
+         g_bakSig   = "";
+         g_bakRetry = 0;
+         MaybeBackup();
+        }
       ObjectDelete(0, "PPO_CAP");   // the order script falls back to its classic confirmation
       ObjectsDeleteAll(0, UIP);
       ObjectsDeleteAll(0, PFX);
@@ -4246,6 +4352,14 @@ int OnCalculate(const int rates_total,
                 const long &volume[],
                 const int &spread[])
   {
+   if(prev_calculated == 0 && !g_drag.on)   // history (re)loaded -> bars of the box edges may differ
+      for(int i = 0; i < ArraySize(g_pos); i++)
+        {
+         datetime a = g_pos[i].t1, b = g_pos[i].t2;
+         ViewTimes(g_pos[i]);
+         if(g_pos[i].t1 != a || g_pos[i].t2 != b)
+            DrawPos(g_pos[i]);
+        }
    CheckEntryAlerts();
    if(g_dlgScroll || ObjectFind(0, "PPO_DLG") >= 0)
       OrderDialogOpen();   // the dialog may have closed without a mouse event: scroll back on
@@ -4295,6 +4409,8 @@ int OnCalculate(const int rates_total,
             if(GetReal(g_pos[i].ticket, r) && r.open && g_pos[i].t2 < (datetime)((long)t0 + PeriodSeconds()))
               {
                g_pos[i].t2 = (datetime)((long)t0 + 5 * PeriodSeconds());   // open trade keeps growing
+               // the placed edge only follows the time, not the bars of this timeframe
+               g_pos[i].o2 = (datetime)MathMax((long)g_pos[i].o2, (long)TimeCurrent());
                DrawPos(g_pos[i]);
                continue;
               }
@@ -4959,7 +5075,7 @@ void HandleChartEvent(const int id, const long &lparam, const double &dparam, co
       int pid, dir;
       string part;
       // user deleted a part -> delete whole position (ignored if already removed by us)
-      if(ParseName(sparam, pid, dir, part))
+      if(ParseName(sparam, pid, dir, part) && KnownPart(part))
         {
          int i = FindPos(pid);
          if(i >= 0 && g_pos[i].dir == dir)

@@ -1,17 +1,17 @@
 //+------------------------------------------------------------------+
-//|                                          PositionPlannerOrder.mq5 |
+//|                                      PositionPlannerProOrder.mq5 |
 //|                         Copyright 2026, otaznik.sk - Michal Škop |
 //|                           https://www.mql5.com/en/users/otazniksk |
 //+------------------------------------------------------------------+
-//| Companion script of the PositionPlanner indicator.               |
-//| Reads the ACTIVE box (clicked box) of PositionPlanner on this    |
+//| Companion script of the PositionPlannerPro indicator.            |
+//| Reads the ACTIVE box (clicked box) of PositionPlannerPro on this |
 //| chart and ALWAYS asks twice before sending:                      |
 //|   1. inputs window: order type - pending at the box entry        |
 //|      (Limit or Stop follows from the entry vs. the price) or     |
 //|      market now (same SL / TP / lots)                            |
 //|   2. confirmation dialog on the chart: Send = send, Cancel (or   |
 //|      no click in 60 s) = nothing                                 |
-//| Tip: Navigator -> Scripts -> PositionPlannerOrder -> right click |
+//| Tip: Navigator -> Scripts -> PositionPlannerProOrder -> right click|
 //|      -> Set hotkey (e.g. Ctrl+Shift+O).                          |
 //+------------------------------------------------------------------+
 //| MIT License                                                      |
@@ -42,9 +42,9 @@
 #property copyright "Copyright 2026, otaznik.sk - Michal Škop"
 #property link      "https://www.mql5.com/en/users/otazniksk"
 // Internal version: raise it with every change.
-#define PPO_VERSION "1.07"
+#define PPO_VERSION "1.08"
 #property version   PPO_VERSION
-#property description "Places an order from the active PositionPlanner box - always asks first."
+#property description "Places an order from the active PositionPlannerPro box - always asks first."
 
 #property script_show_inputs
 
@@ -58,8 +58,9 @@ enum ENUM_PP_ORDER
 input ENUM_PP_ORDER InpOrder     = PP_PENDING;   // Order type
 input int           InpDeviation = 10;           // Market: max price change after confirmation / slippage (points)
 
-#define TITLE "PositionPlanner Order"
+#define TITLE "Position Planner Pro Order"
 #define ACT_OBJ "PPUI_ACT"
+#define CMT_PFX "PositionPlanner #"   // order comment + box number
 #define MAX_CONFIRM 5   // price / box changed after "Yes" -> ask again, at most this many times
 
 void Info(const string msg, const uint icon = MB_ICONINFORMATION)
@@ -129,7 +130,7 @@ bool ParseLong(const string s, long &v)
   }
 
 //--- active box published by the indicator --------------------------
-// "PP2|symbol|id|dir|entry|sl|tp|lots|riskMoney|riskPct|pctOk|ticket|locked"
+// "PP3|symbol|id|dir|entry|sl|tp|lots|riskMoney|riskPct|pctOk|ticket|locked|riskSet"
 // sl / tp: exactly "0" = none, otherwise a price that must be > 0.
 struct SBox
   {
@@ -141,6 +142,7 @@ struct SBox
    double tp;      // 0 = none
    double lots;
    long   ticket;
+   double riskSet; // risk set in the indicator inputs, money (0 = fixed lots)
   };
 
 bool SameBox(const SBox &a, const SBox &b)
@@ -168,19 +170,19 @@ bool ReadBox(SBox &b, string &err)
    string raw = ObjectFind(0, ACT_OBJ) >= 0 ? ObjectGetString(0, ACT_OBJ, OBJPROP_TEXT) : "";
    if(raw == "")
      {
-      err = "No active PositionPlanner box on this chart.\n\nClick a box first (PositionPlanner indicator must be on this chart).";
+      err = "No active PositionPlannerPro box on this chart.\n\nClick a box first (PositionPlannerPro indicator must be on this chart).";
       return false;
      }
    string f[];
    int n = StringSplit(raw, '|', f);
-   if(n > 0 && f[0] == "PP1")
+   if(n > 0 && (f[0] == "PP1" || f[0] == "PP2"))
      {
-      err = "The PositionPlanner indicator on this chart is an older version.\n\nUpdate (recompile) the indicator, then run this script again.";
+      err = "The PositionPlannerPro indicator on this chart is an older version.\n\nUpdate (recompile) the indicator, then run this script again.";
       return false;
      }
-   if(n != 13 || f[0] != "PP2")
+   if(n != 14 || f[0] != "PP3")
      {
-      err = "Unknown data from the PositionPlanner indicator - nothing to place.\n\nIndicator and script versions must match.";
+      err = "Unknown data from the PositionPlannerPro indicator - nothing to place.\n\nIndicator and script versions must match.";
       return false;
      }
    b.sym = f[1];
@@ -190,17 +192,19 @@ bool ReadBox(SBox &b, string &err)
       return false;
      }
    long id, dir, ticket;
-   double entry, lots;
+   double entry, lots, riskSet;
    if(!ParseLong(f[2], id) || id <= 0 || id > INT_MAX || !ParseLong(f[3], dir) || (dir != 1 && dir != -1) ||
-      !ParseNum(f[4], entry) || !ParseNum(f[7], lots) || !ParseLong(f[11], ticket) || ticket < 0)
+      !ParseNum(f[4], entry) || !ParseNum(f[7], lots) || !ParseLong(f[11], ticket) || ticket < 0 ||
+      !ParseNum(f[13], riskSet))
      {
-      err = "Invalid data from the PositionPlanner indicator - nothing to place.";
+      err = "Invalid data from the PositionPlannerPro indicator - nothing to place.";
       return false;
      }
    b.id     = (int)id;
    b.dir    = (int)dir;
    b.lots   = lots;
    b.ticket = ticket;
+   b.riskSet = riskSet;
    b.entry = entry > 0 ? NormPrice(entry) : 0;
    if(b.entry <= 0)
      {
@@ -346,7 +350,7 @@ void SetupTrade(CPPTrade &trade)
 bool Place(CPPTrade &trade, const SBox &b, const bool market, const ENUM_ORDER_TYPE pType,
            const double lots, const double price)
   {
-   string comment = "PositionPlanner #" + IntegerToString(b.id);
+   string comment = CMT_PFX + IntegerToString(b.id);
    if(!market)
       return trade.OrderOpen(_Symbol, pType, lots, 0, b.entry, b.sl, b.tp, ORDER_TIME_GTC, 0, comment);
    return b.dir > 0 ? trade.Buy(lots, _Symbol, price, b.sl, b.tp, comment)
@@ -368,6 +372,7 @@ struct SPlan
    string          rr, mrg, freeLbl, freeVal;
    string          notes;   // extra lines (market execution, netting)
    string          sendLbl; // e.g. Send SELL LIMIT
+   string          warn;    // highlighted warnings (already placed, risk above the setting)
   };
 
 // distance in whole points, >= stops level and > 0
@@ -375,6 +380,20 @@ bool FarEnough(const double dist, const long stopsPts)
   {
    long pts = (long)MathRound(dist / _Point);
    return dist > 0 && pts >= MathMax(stopsPts, 1);
+  }
+
+// Open positions + pending orders of this symbol with the comment of this box.
+int CountPlaced(const int id)
+  {
+   string c = CMT_PFX + IntegerToString(id);
+   int n = 0;
+   for(int i = PositionsTotal() - 1; i >= 0; i--)
+      if(PositionGetTicket(i) != 0 && PositionGetString(POSITION_SYMBOL) == _Symbol && PositionGetString(POSITION_COMMENT) == c)
+         n++;
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+      if(OrderGetTicket(i) != 0 && OrderGetString(ORDER_SYMBOL) == _Symbol && OrderGetString(ORDER_COMMENT) == c)
+         n++;
+   return n;
   }
 
 // Money lost at SL for `lots` opened at `open` (positive number), exact via OrderCalcProfit.
@@ -448,6 +467,13 @@ bool MakePlan(const SBox &b, const bool market, const double lots, const int ld,
    double mSL = 0, mTP = 0;
    bool   hasSL = RiskAt(dir, lots, open, b.sl, mSL);
    bool   hasTP = b.tp > 0 && OrderCalcProfit(dir > 0 ? ORDER_TYPE_BUY : ORDER_TYPE_SELL, _Symbol, lots, open, b.tp, mTP) && mTP > 0;
+   // warnings; 5 % tolerance: the indicator computes the lot from the tick value, here it is exact
+   pl.warn = "";
+   int placed = CountPlaced(b.id);
+   if(placed > 0)
+      pl.warn += StringFormat("Already placed: %d open order(s) / position(s)\nwith the comment %s%d.", placed, CMT_PFX, b.id);
+   if(hasSL && b.riskSet > 0 && mSL > b.riskSet * 1.05)
+      pl.warn += (pl.warn != "" ? "\n" : "") + StringFormat("Risk %.2f %s is higher than your setting (%.2f %s).", mSL, cur, b.riskSet, cur);
    // % of balance only when the balance is known (> 0) - otherwise left out, never 0 %
    string sTxt = Px(b.sl) + (hasSL ? StringFormat("     -%.2f %s", mSL, cur) + (bal > 0 ? StringFormat(" (%.2f%%)", mSL / bal * 100) : "") : "");
    string tTxt = b.tp <= 0 ? "none" : Px(b.tp) + (hasTP ? StringFormat("     +%.2f %s", mTP, cur) + (bal > 0 ? StringFormat(" (%.2f%%)", mTP / bal * 100) : "") : "");
@@ -530,7 +556,7 @@ bool CheckNetting(string &err)
 //+------------------------------------------------------------------+
 //| Confirmation dialog drawn on the chart (instead of a MessageBox)  |
 //| Scripts get no chart events: the two buttons are OBJ_BUTTONs whose |
-//| state is polled. While the dialog exists the PositionPlanner      |
+//| state is polled. While the dialog exists the PositionPlannerPro  |
 //| indicator ignores mouse clicks (it checks for DLG_OBJ).           |
 //+------------------------------------------------------------------+
 #define DLG_OBJ     "PPO_DLG"
@@ -886,7 +912,7 @@ bool ConfirmOrder(const SBox &b, const SPlan &pl, const string note)
    long age = (long)GetTickCount64() - cap;
    if(ObjectFind(0, CAP_OBJ) < 0 || cap <= 0 || age < 0 || age > 3000)
      {
-      Print(TITLE, ": running PositionPlanner indicator 1.22+ not found - classic confirmation");
+      Print(TITLE, ": running PositionPlannerPro indicator 1.22+ not found - classic confirmation");
       return ConfirmBox(pl, note);
      }
    DlgRemove();
@@ -987,8 +1013,9 @@ void OnStart()
          Info(err, MB_ICONWARNING);
          return;
         }
-      Print(TITLE, ": confirm\n", note, pl.msg);
-      if(!ConfirmOrder(b, pl, note))
+      string head = note + (note != "" && pl.warn != "" ? "\n" : "") + pl.warn;
+      Print(TITLE, ": confirm\n", head, head != "" ? "\n" : "", pl.msg);
+      if(!ConfirmOrder(b, pl, head))
         {
          Print(TITLE, ": cancelled");
          return;
@@ -1051,6 +1078,11 @@ void OnStart()
                            pl.pName, trade.ResultOrder(), DoubleToString(lots, ld), Px(b.entry), sl, tp));
      }
    else
+      if(rc == 0 || rc == TRADE_RETCODE_TIMEOUT || rc == TRADE_RETCODE_CONNECTION || rc == TRADE_RETCODE_ERROR)
+         // no clear answer from the server: the order may have been executed
+         Info(StringFormat("Result unknown: %u - %s\n\nThe order may have been placed. Check the Trade tab before you send it again.",
+                           rc, trade.ResultRetcodeDescription()), MB_ICONWARNING);
+      else
       Info(StringFormat("Order failed: %u - %s", rc, trade.ResultRetcodeDescription()), MB_ICONERROR);
   }
 //+------------------------------------------------------------------+
