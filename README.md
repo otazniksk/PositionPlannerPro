@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/logo-header.png" alt="Position Planner Pro logo" width="120">
+<img src="docs/cover.png" alt="Position Planner Pro - plan, size and review trades on the chart" width="750">
 
 # Position Planner Pro for MetaTrader 5
 
