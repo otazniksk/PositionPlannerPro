@@ -60,7 +60,7 @@ needs neither *Algo Trading* nor DLL imports.
 
 | 1. Navigator → Indicators | 2. *Inputs* tab |
 |---|---|
-| <img src="docs/install-navigator.png" alt="PositionPlannerPro in the Navigator under Indicators" width="260"> | <img src="docs/install-inputs.png" alt="Inputs of PositionPlannerPro" width="460"> |
+| <img src="docs/install-navigator.png" alt="PositionPlannerPro in the Navigator under Indicators" width="260"> | <img src="docs/install-inputs-full.png" alt="Inputs of PositionPlannerPro" width="460"> |
 
 **Set the risk first** – *Risk value* means something else in each *Risk mode*:
 
