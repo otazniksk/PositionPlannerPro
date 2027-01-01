@@ -19,6 +19,7 @@ asks for confirmation.
 | `MQL5/Indicators/PositionPlannerPro.ex5` | The same, compiled – ready to use |
 | `MQL5/Scripts/PositionPlannerProOrder.mq5` | Optional: places an order from the active box – source |
 | `MQL5/Scripts/PositionPlannerProOrder.ex5` | The same, compiled – ready to use |
+| `templates/black_green_red.tpl` | Optional: dark chart template with green / red candles |
 
 Each file has an internal version number (`PP_VERSION` in the indicator, `PPO_VERSION` in the
 script), raised with every change. The indicator's version is shown in the chart's indicator
@@ -39,6 +40,12 @@ from the chart. The boxes of the current symbol are saved to the backup file whe
 add it again and click **Restore** twice. Boxes of other symbols drawn on the same chart are not
 saved – switch the chart to their symbol and **Export** them first. The script needs nothing: it
 loads the new version every time it runs.
+
+### Chart template (optional)
+`black_green_red.tpl` holds only the look of the chart (dark background, green / red candles), no
+indicators or objects. Copy it to `MQL5\Profiles\Templates` in the data folder, then right-click the
+chart → **Templates** → *black_green_red*. Applying a template replaces the indicators on the chart, so
+apply it **before** you add Position Planner Pro.
 
 ## Position Planner Pro (indicator)
 
