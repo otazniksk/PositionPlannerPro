@@ -17,6 +17,8 @@ asks for confirmation.
 
 Also available in the **[MQL5 Code Base](https://www.mql5.com/en/code/81899)**.
 
+New to the tool? Read [how to size, check and test a trade with it](https://medium.com/@programatorsk/free-long-short-position-tool-for-metatrader-5-lot-size-risk-reward-and-testing-0e02f951cdd2) on Medium.
+
 ## Features
 - **Long / Short boxes** with draggable Entry, Stop and Target, lot size for your risk and risk/reward
 - **Trade simulation** on real bars: Target hit, Stop hit or the open result
