@@ -3,7 +3,7 @@
 //|                    Copyright 2026, otaznik.sk - Michal Škop      |
 //|                       https://www.mql5.com/en/users/otazniksk    |
 //+------------------------------------------------------------------+
-//| TradingView-style Long/Short position planner for MetaTrader 5.  |
+//| Long/Short position planner for MetaTrader 5.                    |
 //|  - draw any number of boxes (Entry / Stop / Target) by clicking  |
 //|  - live drag with grab handles, crosshair, snap to open trades   |
 //|  - lot size by risk (% balance / % equity / money / fixed lots)  |
@@ -42,9 +42,9 @@
 #property copyright   "Copyright 2026, otaznik.sk - Michal Škop"
 #property link        "https://www.mql5.com/en/users/otazniksk"
 // Internal version: raise it with every change (shown in the chart's indicator list).
-#define PP_VERSION "1.28"
+#define PP_VERSION "1.29"
 #property version     PP_VERSION
-#property description "TradingView-style Long/Short position planner: draw boxes, drag Entry/Stop/Target,"
+#property description "Long/Short position planner: draw boxes, drag Entry/Stop/Target,"
 #property description "lot size by risk, R:R, trade result simulated on real bars, statistics, navigation, JSON export."
 #property description "No DLL, no internet access, never places or modifies trades."
 #property description "MIT License - free and open source:"
@@ -91,6 +91,9 @@ input bool              InpSnap       = true;             // Snap to open trades
 // Tip: after Long/Short, clicking on a trade arrow creates the box of that trade (entry, SL, TP, times).
 input ENUM_PIP_MODE     InpPipMode    = PIP_AUTO;         // Pip size
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 input group "Look (None = auto by chart background)"
 input color             InpTPColor    = clrNONE;          // Take Profit color
 input color             InpSLColor    = clrNONE;          // Stop Loss color
@@ -127,9 +130,13 @@ input bool              InpDebug      = false;            // Debug: log to Exper
 #define CLEAR_ARM_MS 3000
 #define HIT_TOL      6         // px: inert band along the box edges
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 enum ENUM_HIT { HIT_NONE = 0, HIT_TP, HIT_SL, HIT_ENTRY,  // line ids (highlight / drag level)
                 HIT_BODY,                                  // inside of the box: moves it as a whole
-                HIT_H_TP, HIT_H_SL, HIT_H_E, HIT_H_R };    // handles: left corners, left middle (circle), right middle
+                HIT_H_TP, HIT_H_SL, HIT_H_E, HIT_H_R
+              };    // handles: left corners, left middle (circle), right middle
 
 #define HANDLE_SIZE  17        // px
 #define HANDLE_TOL   9         // px grab tolerance around a handle
@@ -138,44 +145,44 @@ enum ENUM_HIT { HIT_NONE = 0, HIT_TP, HIT_SL, HIT_ENTRY,  // line ids (highlight
 //--- state ----------------------------------------------------------
 struct SPos
   {
-   int      id;
-   int      dir;      // +1 long, -1 short
-   double   entry;
-   double   sl;
-   double   tp;
-   datetime t1;       // edges as drawn: bars of the chart's timeframe
-   datetime t2;
-   datetime o1;       // edges as placed - kept exactly when the timeframe changes
-   datetime o2;
-   bool     locked;
-   long     ticket;   // >0 = box linked to a real position (results from account history)
+   int               id;
+   int               dir;      // +1 long, -1 short
+   double            entry;
+   double            sl;
+   double            tp;
+   datetime          t1;       // edges as drawn: bars of the chart's timeframe
+   datetime          t2;
+   datetime          o1;       // edges as placed - kept exactly when the timeframe changes
+   datetime          o2;
+   bool              locked;
+   long              ticket;   // >0 = box linked to a real position (results from account history)
   };
 
 struct SCalc
   {
-   bool     ok;
-   double   rewardPct; // reward as % of balance
-   bool     pctOk;     // % known (linked box: balance before the entry found in history)
-   double   lots;
-   bool     belowMin;
-   double   risk;      // money lost at SL (positive)
-   double   reward;    // money won at TP
-   double   riskPct;   // risk as % of balance
-   double   slPips;
-   double   tpPips;
-   double   rr;
-   double   budget;    // risk set in the inputs, in money (0 = fixed lots / linked box)
+   bool              ok;
+   double            rewardPct; // reward as % of balance
+   bool              pctOk;     // % known (linked box: balance before the entry found in history)
+   double            lots;
+   bool              belowMin;
+   double            risk;      // money lost at SL (positive)
+   double            reward;    // money won at TP
+   double            riskPct;   // risk as % of balance
+   double            slPips;
+   double            tpPips;
+   double            rr;
+   double            budget;    // risk set in the inputs, in money (0 = fixed lots / linked box)
   };
 
 struct SDrag
   {
-   bool     on;
-   int      id;
-   int      hit;
-   double   p0;        // price under mouse at press
-   datetime tm0;       // time under mouse at press
-   SPos     start;     // position at press
-   bool     scrollWas;
+   bool              on;
+   int               id;
+   int               hit;
+   double            p0;        // price under mouse at press
+   datetime          tm0;       // time under mouse at press
+   SPos              start;     // position at press
+   bool              scrollWas;
   };
 
 SPos   g_pos[];
@@ -217,6 +224,9 @@ void Dbg(const string s)
       Print("[PP] ", s);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void DbgPos(const string tag, const SPos &p)
   {
    if(!InpDebug)
@@ -241,6 +251,9 @@ double PipSize()
    return _Point;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 double NormPrice(double p)
   {
    double ts = SymbolInfoDouble(_Symbol, SYMBOL_TRADE_TICK_SIZE);
@@ -256,6 +269,9 @@ double Money2(const double v)
    return MathRound(v * 100.0 + (v >= 0 ? 1e-6 : -1e-6)) / 100.0;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 int LotDigits()
   {
    double step = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_STEP);
@@ -274,6 +290,9 @@ int LotDigits()
 
 string DirCode(const int dir) { return dir > 0 ? "L" : "S"; }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 string ObjName(const SPos &p, const string part)
   {
    return StringFormat("%s%d_%s_%s", PFX, p.id, DirCode(p.dir), part);
@@ -281,6 +300,9 @@ string ObjName(const SPos &p, const string part)
 
 string PosPrefix(const int id) { return StringFormat("%s%d_", PFX, id); }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool ParseName(const string name, int &id, int &dir, string &part)
   {
    if(StringFind(name, PFX) != 0)
@@ -302,6 +324,9 @@ bool ParseName(const string name, int &id, int &dir, string &part)
    return true;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool KnownPart(const string part)
   {
    return part == "ZP" || part == "ZL" || part == "E" || part == "SL" || part == "TP" ||
@@ -310,6 +335,9 @@ bool KnownPart(const string part)
           part == "TK" || part == "SY" || part == "TM";
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool IsIn(const int &arr[], const int v)
   {
    for(int i = 0; i < ArraySize(arr); i++)
@@ -318,6 +346,9 @@ bool IsIn(const int &arr[], const int v)
    return false;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 int FindPos(const int id)
   {
    for(int i = 0; i < ArraySize(g_pos); i++)
@@ -330,9 +361,15 @@ int FindPos(const int id)
 //| Colors                                                           |
 //+------------------------------------------------------------------+
 int CR(const color c) { return (int)(c & 0xFF); }
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 int CG(const color c) { return (int)((c >> 8) & 0xFF); }
 int CB(const color c) { return (int)((c >> 16) & 0xFF); }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 color RGB(const int r, const int g, const int b)
   {
    return (color)((MathMax(0, MathMin(255, r))) | (MathMax(0, MathMin(255, g)) << 8) | (MathMax(0, MathMin(255, b)) << 16));
@@ -346,6 +383,9 @@ color Blend(const color a, const color b, const double k)
               (int)MathRound(CB(a) * k + CB(b) * (1 - k)));
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void ResolveColors()
   {
    g_bg   = (color)ChartGetInteger(0, CHART_COLOR_BACKGROUND);
@@ -389,6 +429,9 @@ bool MoneyOk()
           (SymbolInfoDouble(_Symbol, SYMBOL_TRADE_TICK_VALUE_LOSS) > 0 || SymbolInfoDouble(_Symbol, SYMBOL_TRADE_TICK_VALUE) > 0);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void Calc(const SPos &p, SCalc &c)
   {
    ZeroMemory(c);
@@ -417,7 +460,7 @@ void Calc(const SPos &p, SCalc &c)
       return;
      }
 
-   // a price at or below zero is not a valid order level -> no lot size
+// a price at or below zero is not a valid order level -> no lot size
    if(p.entry <= 0 || p.sl <= 0)
       return;
    double lossLot = -MoneyPerLot(p.dir, p.entry, p.sl);
@@ -437,7 +480,7 @@ void Calc(const SPos &p, SCalc &c)
       raw = money / lossLot;
       c.budget = money;
      }
-   // zero / negative risk budget (inputs, balance) -> no lot size, never the minimum lot
+// zero / negative risk budget (inputs, balance) -> no lot size, never the minimum lot
    if(!MathIsValidNumber(raw) || raw <= 0)
       return;
 
@@ -538,6 +581,9 @@ datetime TimeAtIndex(const int idx)
    return iTime(_Symbol, _Period, k);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 int HitTest(const SPos &p, const int x, const int y)
   {
    int x1, x2, yE, yS, yT;
@@ -549,7 +595,7 @@ int HitTest(const SPos &p, const int x, const int y)
    int top = MathMin(yT, yS), bot = MathMax(yT, yS);
    if(y < top - HANDLE_TOL || y > bot + HANDLE_TOL)
       return HIT_NONE;
-   // handles: left corners (Target / Stop), left middle (Entry), right middle (width)
+// handles: left corners (Target / Stop), left middle (Entry), right middle (width)
    if(MathAbs(x - x1) <= HANDLE_TOL && MathAbs(y - yT) <= HANDLE_TOL)
       return HIT_H_TP;
    if(MathAbs(x - x1) <= HANDLE_TOL && MathAbs(y - yS) <= HANDLE_TOL)
@@ -558,8 +604,8 @@ int HitTest(const SPos &p, const int x, const int y)
       return HIT_H_E;
    if(MathAbs(x - xR) <= HANDLE_TOL && MathAbs(y - yE) <= HANDLE_TOL)
       return HIT_H_R;
-   // size / levels change only via the blue handles. The edges do nothing (no resize,
-   // no move) - only the inside of the box moves it as a whole.
+// size / levels change only via the blue handles. The edges do nothing (no resize,
+// no move) - only the inside of the box moves it as a whole.
    if(x <= x1 + HIT_TOL || x >= x2 - HIT_TOL || y <= top + 2 || y >= bot - 2)
       return HIT_NONE;
    return HIT_BODY;
@@ -604,6 +650,9 @@ void SetCommon(const string n, const bool back, const long zorder, const bool vi
    ObjectSetString(0, n, OBJPROP_TOOLTIP, "\n");
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void DrawRect(const string n, const datetime t1, const double p1, const datetime t2, const double p2, const color c)
   {
    if(ObjectFind(0, n) < 0)
@@ -619,6 +668,9 @@ void DrawRect(const string n, const datetime t1, const double p1, const datetime
    SetCommon(n, true, 0, !g_hidden);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void DrawLine(const string n, const datetime t1, const datetime t2, const double price,
               const color c, const int width, const ENUM_LINE_STYLE style)
   {
@@ -649,12 +701,18 @@ string g_bSig[];    //               content signature
 int    g_bW[];
 int    g_bH[];
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 uint ARGB(const color c, const double a)
   {
    uint A = (uint)MathRound(255.0 * MathMax(0.0, MathMin(1.0, a)));
    return (A << 24) | ((uint)CR(c) << 16) | ((uint)CG(c) << 8) | (uint)CB(c);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 int BadgeCache(const string obj)
   {
    int freeSlot = -1;
@@ -792,12 +850,15 @@ void BuildBadge(const string obj, const string &lines[], const color bg, const c
    g_bH[k]   = h;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void PlaceBadge(const string obj, const int cx, const int cy, const int w, const int h, const bool visible,
                 const bool clampX = false)
   {
    ObjectSetInteger(0, obj, OBJPROP_CORNER, CORNER_LEFT_UPPER);
    ObjectSetInteger(0, obj, OBJPROP_ANCHOR, ANCHOR_LEFT_UPPER);
-   // clampX: keep the whole badge inside the chart horizontally (box partly off screen)
+// clampX: keep the whole badge inside the chart horizontally (box partly off screen)
    int bx = cx - w / 2;
    if(clampX)
       bx = MathMax(0, MathMin(bx, (int)ChartGetInteger(0, CHART_WIDTH_IN_PIXELS) - w));
@@ -807,55 +868,58 @@ void PlaceBadge(const string obj, const int cx, const int cy, const int w, const
   }
 
 //+------------------------------------------------------------------+
-//| Trade simulation on real bars (like TradingView)                 |
+//| Trade simulation on real bars                                    |
 //+------------------------------------------------------------------+
 struct STrade
   {
-   bool     triggered;  // price reached entry inside the box time range
-   int      state;      // 0 = still open, 1 = target hit, -1 = stop hit
-   datetime tIn;        // bar where entry was hit
-   datetime tOut;       // bar where TP/SL was hit, or last bar inside the box
-   double   exitPrice;  // TP / SL price, or last close when still open
-   bool     closed;     // trade finished (TP / SL / BE / manual)
-   bool     real;       // values come from the real position, not from the simulation
-   double   pnl;        // real: money incl. commission + swap
-   double   volume;     // real: position volume
-   double   curSL;      // real & open: current SL of the position
-   string   reason;     // real: "Target hit", "Stop hit", "Break-even", "Closed manually", ...
-   datetime tInExact;   // real: exact entry deal time
-   datetime tOutExact;  // real: exact (last) closing deal time
-   datetime tExit;      // simulated: best known exit time (the M1 minute when resolved, else the bar)
-   bool     exitMin;    // simulated: tExit is the M1 minute (else only the bar is known)
-   bool     unknown;    // linked box whose real data is not available (history) -> no result at all
+   bool              triggered;  // price reached entry inside the box time range
+   int               state;      // 0 = still open, 1 = target hit, -1 = stop hit
+   datetime          tIn;        // bar where entry was hit
+   datetime          tOut;       // bar where TP/SL was hit, or last bar inside the box
+   double            exitPrice;  // TP / SL price, or last close when still open
+   bool              closed;     // trade finished (TP / SL / BE / manual)
+   bool              real;       // values come from the real position, not from the simulation
+   double            pnl;        // real: money incl. commission + swap
+   double            volume;     // real: position volume
+   double            curSL;      // real & open: current SL of the position
+   string            reason;     // real: "Target hit", "Stop hit", "Break-even", "Closed manually", ...
+   datetime          tInExact;   // real: exact entry deal time
+   datetime          tOutExact;  // real: exact (last) closing deal time
+   datetime          tExit;      // simulated: best known exit time (the M1 minute when resolved, else the bar)
+   bool              exitMin;    // simulated: tExit is the M1 minute (else only the bar is known)
+   bool              unknown;    // linked box whose real data is not available (history) -> no result at all
   };
 
 //--- real position data (from account history), cached for 2 s ---------
 struct SReal
   {
-   long     ticket;
-   bool     ok;
-   bool     open;
-   int      dir;
-   double   entry;      // volume weighted
-   double   exitPrice;  // volume weighted (closed part)
-   double   volIn;
-   double   volOut;
-   double   pnlClosed;  // DEAL_PROFIT of closing deals
-   double   costs;      // commission + swap + fee of all deals
-   double   initSL;
-   double   initTP;
-   bool     slLater;    // initSL / initTP not on the opening deal / order: taken from the position
-   bool     tpLater;    //   now or at the close (set or moved after the entry -> not the initial level)
-   double   curSL;      // open: position SL now; closed: SL at the close
-   double   curTP;
-   datetime tIn;
-   datetime tOut;
-   long     reason;     // DEAL_REASON of the last closing deal
-   uint     stamp;
+   long              ticket;
+   bool              ok;
+   bool              open;
+   int               dir;
+   double            entry;      // volume weighted
+   double            exitPrice;  // volume weighted (closed part)
+   double            volIn;
+   double            volOut;
+   double            pnlClosed;  // DEAL_PROFIT of closing deals
+   double            costs;      // commission + swap + fee of all deals
+   double            initSL;
+   double            initTP;
+   bool              slLater;    // initSL / initTP not on the opening deal / order: taken from the position
+   bool              tpLater;    //   now or at the close (set or moved after the entry -> not the initial level)
+   double            curSL;      // open: position SL now; closed: SL at the close
+   double            curTP;
+   datetime          tIn;
+   datetime          tOut;
+   long              reason;     // DEAL_REASON of the last closing deal
+   uint              stamp;
   };
 
 SReal g_real[];
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool LoadReal(const long ticket, SReal &r)
   {
    ZeroMemory(r);
@@ -907,7 +971,7 @@ bool LoadReal(const long ticket, SReal &r)
    r.entry = sIn / r.volIn;
    if(r.volOut > 0)
       r.exitPrice = sOut / r.volOut;
-   // SL/TP not on the entry deal -> try the opening order
+// SL/TP not on the entry deal -> try the opening order
    if(r.initSL <= 0 || r.initTP <= 0)
      {
       datetime first = 0;
@@ -933,9 +997,9 @@ bool LoadReal(const long ticket, SReal &r)
       r.curSL = PositionGetDouble(POSITION_SL);
       r.curTP = PositionGetDouble(POSITION_TP);
      }
-   // SL/TP set only after the entry (e.g. by an EA modifying the position):
-   // best known values are those of the open position / at the moment of the close
-   // -> marked as "set later" (shown as such), the initial level is not known
+// SL/TP set only after the entry (e.g. by an EA modifying the position):
+// best known values are those of the open position / at the moment of the close
+// -> marked as "set later" (shown as such), the initial level is not known
    if(r.initSL <= 0 && r.curSL > 0)
      {
       r.initSL  = r.curSL;
@@ -951,6 +1015,9 @@ bool LoadReal(const long ticket, SReal &r)
    return true;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool GetReal(const long ticket, SReal &r)
   {
    int k = -1;
@@ -979,6 +1046,9 @@ long   g_balTk[];
 double g_balV[];
 uint   g_balFail = 0;   // last failed lookup (history still loading) -> retry at most every 5 s
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 double BalanceAtEntry(const long ticket)
   {
    for(int j = 0; j < ArraySize(g_balTk); j++)
@@ -1135,6 +1205,9 @@ bool     g_m1Pending = false;   // M1 history was not ready -> finished boxes ar
 CHashMap<string, uint> g_m1Wait; // bar key -> tick of the first "not ready"; after 60 s M1 gives up
 #define M1_WAIT_MS 60000
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void M1Store(const string key, const bool ok, const int res, const datetime hit)
   {
    int k = g_m1Next;
@@ -1254,6 +1327,9 @@ bool InsideBar(const SPos &p, const MqlRates &bar, const datetime tEnd, const bo
    return true;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void SimTrade(const SPos &p, STrade &tr)
   {
    ZeroMemory(tr);
@@ -1284,7 +1360,7 @@ void SimTrade(const SPos &p, STrade &tr)
    tr.tIn       = r[k].time;
    tr.tOut      = r[n - 1].time;
    tr.exitPrice = r[n - 1].close;
-   // box still running -> value it like MT5 does: long closes at Bid, short at Ask
+// box still running -> value it like MT5 does: long closes at Bid, short at Ask
    bool live = (r[n - 1].time == iTime(_Symbol, _Period, 0));
    if(live)
      {
@@ -1292,10 +1368,10 @@ void SimTrade(const SPos &p, STrade &tr)
       if(cp > 0)
          tr.exitPrice = cp;
      }
-   // Entry bar: OHLC does not tell whether Stop / Target were touched before or after the
-   // entry. The M1 bars inside it decide; when they cannot (no / incomplete M1 history, chart
-   // already M1), stay conservative: a stop inside the entry bar counts as hit, a target inside
-   // the entry bar alone does not (it may have been before the entry) - the next bars decide.
+// Entry bar: OHLC does not tell whether Stop / Target were touched before or after the
+// entry. The M1 bars inside it decide; when they cannot (no / incomplete M1 history, chart
+// already M1), stay conservative: a stop inside the entry bar counts as hit, a target inside
+// the entry bar alone does not (it may have been before the entry) - the next bars decide.
    bool slK = !IsNone(p.sl, p.entry) && (p.dir > 0 ? r[k].low <= p.sl  : r[k].high >= p.sl);
    bool tpK = !IsNone(p.tp, p.entry) && (p.dir > 0 ? r[k].high >= p.tp : r[k].low <= p.tp);
    if(slK || tpK)
@@ -1310,11 +1386,12 @@ void SimTrade(const SPos &p, STrade &tr)
             return;
            }
         }
-      else if(slK)
-        {
-         SimClose(p, tr, -1, r[k].time);
-         return;
-        }
+      else
+         if(slK)
+           {
+            SimClose(p, tr, -1, r[k].time);
+            return;
+           }
      }
    for(int j = k + 1; j < n; j++)
      {
@@ -1365,6 +1442,9 @@ bool RMultiple(const SPos &p, const STrade &tr, double &r)
 // Darker area from entry to the exit / current price + dashed path line.
 string g_trDbg[];   // last logged trade-area state per object (debug only)
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void DrawTrade(const SPos &p, const STrade &tr)
   {
    string nR = ObjName(p, "ZR"), nL = ObjName(p, "PL");
@@ -1403,8 +1483,8 @@ void DrawTrade(const SPos &p, const STrade &tr)
    bool profit = (tr.exitPrice - p.entry) * p.dir > 0;
    double k = MathMax(5, MathMin(80, InpTradeOpacity)) / 100.0;
    color want = Blend(profit ? cTP : cSL, g_bg, k);
-   // MT5 combines overlapping filled background rectangles as A ^ B ^ background,
-   // so pre-compensate to get exactly `want` on top of the zone.
+// MT5 combines overlapping filled background rectangles as A ^ B ^ background,
+// so pre-compensate to get exactly `want` on top of the zone.
    color zone = profit ? cZoneTP : cZoneSL;
    color c = RGB(CR(want) ^ CR(zone) ^ CR(g_bg), CG(want) ^ CG(zone) ^ CG(g_bg), CB(want) ^ CB(zone) ^ CB(g_bg));
    DrawRect(nR, tr.tIn, p.entry, tOut, tr.exitPrice, c);
@@ -1430,7 +1510,7 @@ void DrawTrade(const SPos &p, const STrade &tr)
 void UpdateBadges(const SPos &p)
   {
    int x1, x2, yE, yS, yT;
-   // badges + handles only for the active (clicked) or hovered position
+// badges + handles only for the active (clicked) or hovered position
    bool focus = (p.id == g_active) || IsSel(p.id) || (p.id == g_hoverId) || (g_drag.on && g_drag.id == p.id);
    bool vis = !g_hidden && focus && PosXY(p, x1, x2, yE, yS, yT);
    if(!vis)
@@ -1453,7 +1533,7 @@ void UpdateBadges(const SPos &p)
    string sep = "   ·   ";
 
    bool noTP = IsNone(p.tp, p.entry), noSL = IsNone(p.sl, p.entry);
-   // linked box: level not on the opening deal / order -> it was set later, not the initial one
+// linked box: level not on the opening deal / order -> it was set later, not the initial one
    bool slLater = false, tpLater = false;
    if(p.ticket > 0)
      {
@@ -1477,16 +1557,16 @@ void UpdateBadges(const SPos &p)
                             p.ticket > 0 ? sep + "#" + IntegerToString(p.ticket) : "");
    eLines[1] = (noSL || noTP) ? "Risk/reward  -" + (p.locked ? sep + "locked" : "")
                : StringFormat("Risk/reward  %.2f%s", c.rr, p.locked ? sep + "locked" : "");
-   // P&L like TradingView: result of the simulated trade, or (not triggered yet)
-   // where the current price is relative to entry. Middle badge is colored by it.
+// P&L: result of the simulated trade, or (not triggered yet)
+// where the current price is relative to entry. Middle badge is colored by it.
    double refPrice = tr.triggered ? tr.exitPrice : ClosePrice(p.dir);
    double plPts    = (refPrice - p.entry) * p.dir;
    double pl       = c.ok ? Money2(MoneyPerLot(p.dir, p.entry, refPrice) * c.lots) : 0.0;
    string what     = !tr.triggered ? "Price now" : (tr.state > 0 ? "Target hit" : (tr.state < 0 ? "Stop hit" : "Open P&L"));
-   // money only when it can be calculated (lots + tick data), never a fake 0.00
+// money only when it can be calculated (lots + tick data), never a fake 0.00
    eLines[2] = c.ok ? StringFormat("%s  %s%.2f %s", what, pl >= 0 ? "+" : "", pl, cur) : what;
    color bgE = plPts > 0 ? cTP : (plPts < 0 ? cSL : cBadgeE);
-   // box fully in the past and entry never reached -> neutral, current price is irrelevant
+// box fully in the past and entry never reached -> neutral, current price is irrelevant
    if(!tr.triggered && p.o2 < TimeCurrent())
      {
       eLines[2] = "Not triggered";
@@ -1515,13 +1595,13 @@ void UpdateBadges(const SPos &p)
    sLines[0] = sTxt;
 
    bool onScr = x2 >= 0 && x1 < (int)ChartGetInteger(0, CHART_WIDTH_IN_PIXELS);   // box (partly) visible
-   // centre of the visible part of the box (off screen: the real centre, stays off screen)
+// centre of the visible part of the box (off screen: the real centre, stays off screen)
    int cx = onScr ? (MathMax(x1, 0) + HandleRX(x1, x2)) / 2 : (x1 + x2) / 2;
    string nT = ObjName(p, "RT"), nS = ObjName(p, "RS"), nE = ObjName(p, "RE");
      {
       int w, h;
       int boxW = HandleRX(x1, x2) - x1;
-      // Like TradingView: a badge wider than the box would cover the corner handles
+      // A badge wider than the box would cover the corner handles
       // and the lines -> keep a bigger gap from its line.
       int gapNear = 4, gapFar = HANDLE_SIZE / 2 + 4;
       // Target / Stop: outside the box - upper one above its line, lower one below its line
@@ -1540,16 +1620,16 @@ void UpdateBadges(const SPos &p)
          PlaceBadge(nE, cx, yE, w, h, true, onScr);
      }
 
-   // blue grab handles (hidden for locked positions)
+// blue grab handles (hidden for locked positions)
    bool hv = !p.locked;
-   // like TradingView: square corners for Target / Stop, circle for Entry, square for width
+// square corners for Target / Stop, circle for Entry, square for width
    DrawHandle(ObjName(p, "H1"), x1, yT, false, false, hv && !Dragging(p, HIT_H_TP));
    DrawHandle(ObjName(p, "H2"), x1, yS, false, false, hv && !Dragging(p, HIT_H_SL));
    DrawHandle(ObjName(p, "H3"), x1, yE, true,  false, hv && !Dragging(p, HIT_H_E));
    DrawHandle(ObjName(p, "H4"), HandleRX(x1, x2), yE, false, true,  hv && !Dragging(p, HIT_H_R));
   }
 
-// Like TradingView: the handle being dragged is hidden until the mouse is released,
+// The handle being dragged is hidden until the mouse is released,
 // so it never covers the exact spot (the crosshair shows the price).
 bool Dragging(const SPos &p, const int hit)
   {
@@ -1557,11 +1637,14 @@ bool Dragging(const SPos &p, const int hit)
   }
 
 // Handle bitmaps: blue outline, inside filled with the chart background color
-// (CHART_COLOR_BACKGROUND), anti-aliased, no hover highlight - like TradingView.
+// (CHART_COLOR_BACKGROUND), anti-aliased, no hover highlight.
 // Two shared resources per instance (square / circle), rebuilt only when the background changes.
 color g_hndBg = clrNONE;
 string HandleRes(const bool circle) { return "::PPH" + (circle ? "C_" : "S_") + g_inst; }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void BuildHandleRes()
   {
    if(g_hndBg == g_bg)
@@ -1618,10 +1701,13 @@ int LineOfHit(const int hit)
   {
    switch(hit)
      {
-      case HIT_H_TP: return HIT_TP;
-      case HIT_H_SL: return HIT_SL;
+      case HIT_H_TP:
+         return HIT_TP;
+      case HIT_H_SL:
+         return HIT_SL;
       case HIT_H_E:
-      case HIT_H_R:  return HIT_ENTRY;
+      case HIT_H_R:
+         return HIT_ENTRY;
      }
    return hit;
   }
@@ -1667,6 +1753,9 @@ void SyncTicketObj(const SPos &p)
 #define SYM_FOREIGN_VIS "|F"
 #define SYM_FOREIGN_HID "|H"
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void SyncSymbolObj(const SPos &p)
   {
    string n = ObjName(p, "SY");
@@ -1710,7 +1799,7 @@ void ViewTimes(SPos &p)
    if(t0 == 0 || ps <= 0)
       return;                  // history not ready - done again in OnCalculate
    p.t1 = BarStart(p.o1);
-   // start inside a gap (weekend, session break) -> the first bar after it
+// start inside a gap (weekend, session break) -> the first bar after it
    if(p.o1 < t0 && ps <= 604800 && (long)p.o1 >= (long)p.t1 + ps)
      {
       int sh = iBarShift(_Symbol, _Period, p.t1, false);
@@ -1722,6 +1811,9 @@ void ViewTimes(SPos &p)
       p.t2 = (datetime)((long)p.t1 + ps);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void DrawPos(const SPos &p)
   {
    SyncTicketObj(p);
@@ -1732,7 +1824,7 @@ void DrawPos(const SPos &p)
    STrade tr;
    SimTrade(p, tr);
    DrawTrade(p, tr);
-   // edge lines in muted color, full color while hovered / dragged
+// edge lines in muted color, full color while hovered / dragged
    bool hotTP = LineHot(p, HIT_TP), hotSL = LineHot(p, HIT_SL);
    DrawLine(ObjName(p, "TP"), p.t1, p.t2, p.tp, hotTP ? cTP : Blend(cTP, g_bg, 0.55), 1, STYLE_SOLID);
    DrawLine(ObjName(p, "SL"), p.t1, p.t2, p.sl, hotSL ? cSL : Blend(cSL, g_bg, 0.55), 1, STYLE_SOLID);
@@ -1756,6 +1848,9 @@ string ActObj() { return UIP + "ACT"; }
 string g_actTxt = "?";   // data published last
 long   g_actRev = 0;     // changes with every change of the data
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void ActLabel(const string o, const string txt)
   {
    if(ObjectFind(0, o) < 0)
@@ -1773,6 +1868,9 @@ void ActLabel(const string o, const string txt)
       ObjectSetString(0, o, OBJPROP_TEXT, txt);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void PublishActive()
   {
    string txt = "";
@@ -1800,12 +1898,18 @@ void PublishActive()
    ActLabel(ActObj(), len > 0 ? StringFormat("PP4|%I64d|%d", g_actRev, len) : "");
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void DrawAll()
   {
    for(int i = 0; i < ArraySize(g_pos); i++)
       DrawPos(g_pos[i]);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void UpdateAllBadges()
   {
    for(int i = 0; i < ArraySize(g_pos); i++)
@@ -1818,9 +1922,15 @@ void UpdateAllBadges()
 // Panel layout: key order + widths. A small extra gap separates the navigation group.
 string g_btnKeys[] = {"LONG", "SHORT", "LOCK", "HIDE", "STATS", "EXPORT", "RESTORE", "CLEAR", "UNDO", "PREV", "CNT", "NEXT"};
 int    g_btnW[]    = {BTN_W,  BTN_W,   BTN_W,  BTN_W,  BTN_W,   BTN_W,    BTN_W,     64,      BTN_W,  24,     50,    24};
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 int    g_btnN      = 12;     // buttons in the current layout (static arrays, so a counter instead of resizing)
 #define NAV_EXTRA_GAP 8
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 int BtnIndex(const string key)
   {
    for(int i = 0; i < g_btnN; i++)
@@ -1829,6 +1939,9 @@ int BtnIndex(const string key)
    return -1;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 int BtnOffset(const int idx)   // x offset of a button from the panel's left edge
   {
    int off = 0;
@@ -1837,6 +1950,9 @@ int BtnOffset(const int idx)   // x offset of a button from the panel's left edg
    return off;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 int PanelWidth()
   {
    int last = g_btnN - 1;
@@ -1860,6 +1976,9 @@ void DropButton(const string key)
       ObjectDelete(0, UIP + key);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void MakeButton(const string key, const string text, const color bg, const color fg, const string tip)
   {
    int idx = BtnIndex(key);
@@ -1874,14 +1993,25 @@ void MakeButton(const string key, const string text, const color bg, const color
    bool right = false, lower = false;
    switch(InpCorner)
      {
-      case PANEL_RIGHT_UPPER: corner = CORNER_RIGHT_UPPER; right = true; break;
-      case PANEL_LEFT_LOWER:  corner = CORNER_LEFT_LOWER;  lower = true; break;
-      case PANEL_RIGHT_LOWER: corner = CORNER_RIGHT_LOWER; right = true; lower = true; break;
-      default: break;
+      case PANEL_RIGHT_UPPER:
+         corner = CORNER_RIGHT_UPPER;
+         right = true;
+         break;
+      case PANEL_LEFT_LOWER:
+         corner = CORNER_LEFT_LOWER;
+         lower = true;
+         break;
+      case PANEL_RIGHT_LOWER:
+         corner = CORNER_RIGHT_LOWER;
+         right = true;
+         lower = true;
+         break;
+      default:
+         break;
      }
-   // button anchor is its upper-left point, so offsets differ per corner
+// button anchor is its upper-left point, so offsets differ per corner
    int x = right ? InpPanelX + PanelWidth() - BtnOffset(idx)
-                 : InpPanelX + BtnOffset(idx);
+           : InpPanelX + BtnOffset(idx);
    int y = lower ? InpPanelY + BTN_H : InpPanelY;
 
    ObjectSetInteger(0, n, OBJPROP_CORNER, corner);
@@ -1903,17 +2033,27 @@ void MakeButton(const string key, const string text, const color bg, const color
    ObjectSetInteger(0, n, OBJPROP_ZORDER, 100);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 string RiskDescr()
   {
    switch(InpRiskMode)
      {
-      case RISK_PCT_BALANCE: return StringFormat("%.2f%% of balance", InpRiskValue);
-      case RISK_PCT_EQUITY:  return StringFormat("%.2f%% of equity", InpRiskValue);
-      case RISK_MONEY:       return StringFormat("%.2f %s", InpRiskValue, AccountInfoString(ACCOUNT_CURRENCY));
-      default:               return StringFormat("%.2f lots", InpRiskValue);
+      case RISK_PCT_BALANCE:
+         return StringFormat("%.2f%% of balance", InpRiskValue);
+      case RISK_PCT_EQUITY:
+         return StringFormat("%.2f%% of equity", InpRiskValue);
+      case RISK_MONEY:
+         return StringFormat("%.2f %s", InpRiskValue, AccountInfoString(ACCOUNT_CURRENCY));
+      default:
+         return StringFormat("%.2f lots", InpRiskValue);
      }
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void CreatePanel()
   {
    string r = "risk " + RiskDescr();
@@ -1932,6 +2072,9 @@ void CreatePanel()
    UpdatePanel();
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void UpdatePanel()
   {
    PublishActive();
@@ -1952,7 +2095,7 @@ void UpdatePanel()
    ObjectSetInteger(0, UIP + "LONG",  OBJPROP_STATE, g_placeDir > 0);
    ObjectSetInteger(0, UIP + "SHORT", OBJPROP_STATE, g_placeDir < 0);
 
-   // counter "active / total" in time order
+// counter "active / total" in time order
    int n = ArraySize(g_pos);
    string cnt = IntegerToString(n);
    if(n > 0)
@@ -2052,9 +2195,12 @@ string FmtDuration(const double sec)
    return StringFormat("%I64d d %I64d h", s / 86400, (s % 86400) / 3600);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void UpdateStats()
   {
-   // armed Restore: the stats box asks the question instead (no modal window)
+// armed Restore: the stats box asks the question instead (no modal window)
    if(g_restArmed != 0 && (GetTickCount() - g_restArmed) < RESTORE_ARM_MS && g_restFile != "")
      {
       string f = g_restFile;
@@ -2172,9 +2318,9 @@ void UpdateStats()
            }
         }
      }
-   // max drawdown: largest fall of the running total from its peak (start = 0), closed trades
-   // in exit order. Trades whose exit times overlap (same bar / minute, order not known) form a
-   // group; the worst possible order inside every group is taken -> exact worst case.
+// max drawdown: largest fall of the running total from its peak (start = 0), closed trades
+// in exit order. Trades whose exit times overlap (same bar / minute, order not known) form a
+// group; the worst possible order inside every group is taken -> exact worst case.
    int nc = ArraySize(cT);
    for(int i = 1; i < nc; i++)   // insertion sort by the start of the exit interval
      {
@@ -2217,11 +2363,11 @@ void UpdateStats()
                            (noR > 0 ? StringFormat(" (%d without R)", noR) : "")) + sep +
               (usdOk ? StringFormat("%s%.2f %s", totUsd >= 0 ? "+" : "", totUsd, cur) : "money n/a");
    lines[4] = nc > 0 ? "Max drawdown  " + (ddRok ? StringFormat("-%.2f R", ddR) : "R n/a") + sep +
-                       (ddMOk ? StringFormat("-%.2f %s", ddM, cur) : "money n/a") +
-                       (ddWorst ? "  (worst case)" : "")
-                     : "Max drawdown  -";
+              (ddMOk ? StringFormat("-%.2f %s", ddM, cur) : "money n/a") +
+              (ddWorst ? "  (worst case)" : "")
+              : "Max drawdown  -";
    lines[5] = durN > 0 ? "Avg time in trade  " + (durBar ? "~" : "") + FmtDuration(durSum / durN)
-                       : "Avg time in trade  -";
+              : "Avg time in trade  -";
    if(open > 0)
      {
       // which boxes are open: the same numbers as the panel counter  ◄ n / total ►
@@ -2250,6 +2396,9 @@ string JStr(const string v)
 
 string JNum(const double v, const int digits) { return DoubleToString(v, digits); }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 string JTime(const datetime t)
   {
    if(t <= 0)
@@ -2260,17 +2409,27 @@ string JTime(const datetime t)
    return "\"" + s + "\"";
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 string RiskModeName()
   {
    switch(InpRiskMode)
      {
-      case RISK_PCT_BALANCE: return "percent_of_balance";
-      case RISK_PCT_EQUITY:  return "percent_of_equity";
-      case RISK_MONEY:       return "fixed_money";
-      default:               return "fixed_lots";
+      case RISK_PCT_BALANCE:
+         return "percent_of_balance";
+      case RISK_PCT_EQUITY:
+         return "percent_of_equity";
+      case RISK_MONEY:
+         return "fixed_money";
+      default:
+         return "fixed_lots";
      }
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 string SafeFileName(const string v)
   {
    string r = v;
@@ -2283,11 +2442,14 @@ string SafeFileName(const string v)
 // Export statistics accumulator (all / trade / manual). Sums are kept unrounded.
 struct SExpStat
   {
-   int    boxes, trig, tp, sl, be, open, unk, noR;
-   double totR, totUsd;
-   bool   usdMissing;   // some counted trade has no money result -> total unknown
+   int               boxes, trig, tp, sl, be, open, unk, noR;
+   double            totR, totUsd;
+   bool              usdMissing;   // some counted trade has no money result -> total unknown
   };
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void StatAdd(SExpStat &st, const STrade &tr, const bool rOk, const double rMul, const double plRaw, const bool plOk)
   {
    st.boxes++;
@@ -2317,6 +2479,9 @@ void StatAdd(SExpStat &st, const STrade &tr, const bool rOk, const double rMul, 
    st.totUsd += plRaw;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 string StatJson(const SExpStat &st, const string ind)
   {
    string r = "{\n";
@@ -2408,22 +2573,22 @@ void ExportJson(const int onlyId = 0)
       if(tr.unknown)
          status = "unavailable";
       else
-      if(!tr.triggered)
-         status = "not_triggered";
-      else
-         if(!tr.closed)
-            status = "open";
+         if(!tr.triggered)
+            status = "not_triggered";
          else
-            if(tr.real)
-              {
-               status = tr.reason;
-               StringToLower(status);
-               StringReplace(status, " (in profit)", "_in_profit");
-               StringReplace(status, " ", "_");
-               StringReplace(status, "-", "_");
-              }
+            if(!tr.closed)
+               status = "open";
             else
-               status = tr.state > 0 ? "target_hit" : "stop_hit";
+               if(tr.real)
+                 {
+                  status = tr.reason;
+                  StringToLower(status);
+                  StringReplace(status, " (in profit)", "_in_profit");
+                  StringReplace(status, " ", "_");
+                  StringReplace(status, "-", "_");
+                 }
+               else
+                  status = tr.state > 0 ? "target_hit" : "stop_hit";
       bool   hasRisk = !IsNone(p.sl, p.entry);
       double rMul = 0;
       bool   rOk  = RMultiple(p, tr, rMul);
@@ -2446,13 +2611,13 @@ void ExportJson(const int onlyId = 0)
       b += "      \"entry\": " + JNum(p.entry, _Digits) + ",\n";
       b += "      \"stop\": " + (hasRisk ? JNum(p.sl, _Digits) : "null") + ",\n";
       b += "      \"target\": " + (IsNone(p.tp, p.entry) ? "null" : JNum(p.tp, _Digits)) + ",\n";
-      {
+        {
          // linked box: level not on the opening deal / order -> set later, not the initial one
          SReal rx;
          bool  gotR = p.ticket > 0 && GetReal(p.ticket, rx);
          b += "      \"stop_set_later\": " + ((gotR && rx.slLater && hasRisk) ? "true" : "false") + ",\n";
          b += "      \"target_set_later\": " + ((gotR && rx.tpLater && !IsNone(p.tp, p.entry)) ? "true" : "false") + ",\n";
-      }
+        }
       b += "      \"time_start\": " + JTime(p.o1) + ",\n";
       b += "      \"time_end\": " + JTime(p.o2) + ",\n";
       b += "      \"stop_distance\": " + JNum(c.slPips, 1) + ",\n";
@@ -2538,6 +2703,9 @@ void CenterOn(const SPos &p)
    ChartNavigate(0, CHART_END, -rightBar);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void Navigate(const int step)
   {
    int n = ArraySize(g_pos);
@@ -2696,6 +2864,9 @@ void AddBox(SPos &p)
    DbgPos("new", p);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void NewPos(const int dir, const datetime tc, const double price)
   {
    PushUndo();
@@ -2715,12 +2886,12 @@ void NewPos(const int dir, const datetime tc, const double price)
    p.sl    = NormPrice(price - dir * dist);
    p.tp    = NormPrice(price + dir * dist * rr);
 
-   // box starts at the clicked bar (entry line at the clicked price)
+// box starts at the clicked bar (entry line at the clicked price)
    int  bars = MathMax(InpBoxBars, 2);
    long ps   = PeriodSeconds();
    p.t1 = SnapTime(tc);
-   // zoomed-in chart: no wider than the visible chart to the right of the click
-   // (MT5 draws 2^scale px per bar), so the right edge and its handle stay on screen
+// zoomed-in chart: no wider than the visible chart to the right of the click
+// (MT5 draws 2^scale px per bar), so the right edge and its handle stay on screen
    int xc, yc;
    if(ChartTimePriceToXY(0, 0, p.t1, price, xc, yc))
      {
@@ -2743,6 +2914,9 @@ void NewPos(const int dir, const datetime tc, const double price)
    DbgPos("new", p);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void RemoveFromCache(const int id)
   {
    int i = FindPos(id);
@@ -2754,6 +2928,9 @@ void RemoveFromCache(const int id)
    ArrayResize(g_pos, n - 1);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void DeletePos(const int id)
   {
    if(FindPos(id) < 0)
@@ -2771,10 +2948,13 @@ void DeletePos(const int id)
    ChartRedraw();
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void DeleteAllPos()
   {
-   // all boxes of this symbol, locked ones too (the only way to delete a locked box without
-   // unlocking it) - boxes of other symbols (hidden) stay on the chart
+// all boxes of this symbol, locked ones too (the only way to delete a locked box without
+// unlocking it) - boxes of other symbols (hidden) stay on the chart
    int ids[];
    int n = ArraySize(g_pos);
    if(n > 0)
@@ -2805,6 +2985,9 @@ bool IsSel(const int id)
    return false;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void SelRemove(const int id)
   {
    int n = ArraySize(g_sel);
@@ -2818,6 +3001,9 @@ void SelRemove(const int id)
         }
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void SelClear()
   {
    int ids[];
@@ -2916,6 +3102,9 @@ void DeleteSelected()
 SPos g_undoBuf[];   // snapshots stored one after another
 int  g_undoLen[];   // number of boxes of each snapshot
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void PushUndoState(const SPos &st[])
   {
    if(!InpShowUndo)
@@ -2946,6 +3135,9 @@ void PushUndo()
    PushUndoState(g_pos);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void UndoDiscardLast()
   {
    int ns = ArraySize(g_undoLen);
@@ -2955,6 +3147,9 @@ void UndoDiscardLast()
    ArrayResize(g_undoLen, ns - 1);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void UndoClear()
   {
    ArrayResize(g_undoBuf, 0);
@@ -2976,7 +3171,7 @@ void Undo()
    for(int k = 0; k < n; k++)
       st[k] = g_undoBuf[b + k];
    UndoDiscardLast();
-   // objects of boxes that disappear or change direction (the name holds the direction)
+// objects of boxes that disappear or change direction (the name holds the direction)
    for(int i = 0; i < ArraySize(g_pos); i++)
      {
       bool keep = false;
@@ -3013,6 +3208,9 @@ double g_alertLast = 0;      // Bid of the previous tick
 int    g_alertId[];          // boxes already alerted ...
 double g_alertPx[];          // ... at this entry (moving the entry arms the alert again)
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool AlertedAlready(const int id, const double px)
   {
    for(int k = 0; k < ArraySize(g_alertId); k++)
@@ -3021,11 +3219,14 @@ bool AlertedAlready(const int id, const double px)
    return false;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void CheckEntryAlerts()
   {
    if(!InpAlertEntry && !InpAlertPush)
       return;
-   // the price the chart is built from (Bid, or Last on exchange symbols)
+// the price the chart is built from (Bid, or Last on exchange symbols)
    bool   useLast = SymbolInfoInteger(_Symbol, SYMBOL_CHART_MODE) == SYMBOL_CHART_MODE_LAST;
    double bid  = SymbolInfoDouble(_Symbol, useLast ? SYMBOL_LAST : SYMBOL_BID);
    double last = g_alertLast;
@@ -3078,6 +3279,9 @@ void CheckEntryAlerts()
      }
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void SetActive(const int id, const bool keepSel = false)
   {
    if(!keepSel && ArraySize(g_sel) > 0)
@@ -3106,6 +3310,9 @@ bool g_ctxMenuSaved   = true;   // MT5 right-click menu, replaced by ours over a
 
 #define BLOCK_MARGIN 12   // px around a box where trade-level dragging is blocked
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void BlockTradeDrag(const bool block)
   {
    if(block && !g_tradeDragOff)
@@ -3144,6 +3351,9 @@ bool NearAnyPos(const int x, const int y)
    return false;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void Hover(const int x, const int y)
   {
    BlockTradeDrag(NearAnyPos(x, y));
@@ -3188,6 +3398,9 @@ bool PointInPanel(const int x, const int y)
    return false;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void StartDrag(const int x, const int y, const bool ctrl = false)
   {
    if(PointInPanel(x, y))
@@ -3258,7 +3471,7 @@ void StartDrag(const int x, const int y, const bool ctrl = false)
    Dbg(StringFormat("drag start id=%d hit=%d", id, hit));
   }
 
-//--- drag crosshair (like TradingView): full-width dashed line at the level
+//--- drag crosshair: full-width dashed line at the level
 //    being set + vertical line at the bar under the mouse. Never deleted while
 //    running, only hidden (deleting a panel object would rebuild the panel).
 void Crosshair(const bool on, const double price, const datetime t)
@@ -3293,8 +3506,10 @@ double DragLevel(const SPos &p, const int hit)
   {
    switch(LineOfHit(hit))
      {
-      case HIT_TP: return p.tp;
-      case HIT_SL: return p.sl;
+      case HIT_TP:
+         return p.tp;
+      case HIT_SL:
+         return p.sl;
      }
    return p.entry;
   }
@@ -3305,6 +3520,9 @@ double DragLevel(const SPos &p, const int hit)
 #define SNAP_PX 8
 double g_snapLv[];
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void AddSnap(const double v)
   {
    if(v <= 0)
@@ -3314,6 +3532,9 @@ void AddSnap(const double v)
    g_snapLv[n] = v;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void CollectSnapLevels()
   {
    ArrayResize(g_snapLv, 0);
@@ -3382,6 +3603,9 @@ void SelfDeleteByPrefix(const string prefix)
      }
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool ConsumeSelfDeleted(const string nm)
   {
    for(int k = 0; k < ArraySize(g_selfDel); k++)
@@ -3412,6 +3636,9 @@ bool ApplyTP(SPos &p, const double np)
    return true;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void DoDrag(const int x, const int y)
   {
    int i = FindPos(g_drag.id);
@@ -3431,7 +3658,7 @@ void DoDrag(const int x, const int y)
    double np = SnapPrice(NormPrice(pr));
    switch(g_drag.hit)
      {
-      // left corner handles: level only (height), like TradingView - the time edges
+      // left corner handles: level only (height) - the time edges
       // are changed by the Entry circle (left edge) and the right middle handle (width)
       case HIT_H_TP:
          ApplyTP(p, np);
@@ -3474,12 +3701,12 @@ void DoDrag(const int x, const int y)
       default:
          return;
      }
-   // Linked box edited -> no longer the real trade, becomes a simulated box. Compared with
-   // the state at drag start (a body move restarts from g_drag.start every step, which still
-   // has the ticket - comparing with the previous step would re-link it). Moving the box in
-   // time unlinks it too; changing only the width keeps the link.
+// Linked box edited -> no longer the real trade, becomes a simulated box. Compared with
+// the state at drag start (a body move restarts from g_drag.start every step, which still
+// has the ticket - comparing with the previous step would re-link it). Moving the box in
+// time unlinks it too; changing only the width keeps the link.
    const SPos s0 = g_drag.start;
-   // only an edge that was really moved gets the bar time of this timeframe
+// only an edge that was really moved gets the bar time of this timeframe
    p.o1 = p.t1 != s0.t1 ? p.t1 : s0.o1;
    p.o2 = p.t2 != s0.t2 ? p.t2 : s0.o2;
    if(p.o2 <= p.o1)
@@ -3501,14 +3728,17 @@ void DoDrag(const int x, const int y)
       Dbg(StringFormat("id=%d flipped to %s", p.id, p.dir > 0 ? "LONG" : "SHORT"));
      }
    g_pos[i] = p;
-   // the vertical crosshair line follows the time actually set: corner handles (level only)
-   // and the body keep it on the left edge, Entry / width handles follow the mouse
+// the vertical crosshair line follows the time actually set: corner handles (level only)
+// and the body keep it on the left edge, Entry / width handles follow the mouse
    bool atLeft = (g_drag.hit == HIT_BODY || g_drag.hit == HIT_H_TP || g_drag.hit == HIT_H_SL);
    Crosshair(true, DragLevel(p, g_drag.hit), atLeft ? p.t1 : t);
    DrawPos(p);
    ChartRedraw();
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void EndDrag()
   {
    if(!g_drag.on)
@@ -3571,7 +3801,7 @@ void LoadFromChart()
       string flag = fl > 0 ? StringSubstr(sym, fl) : "";
       bool   hiddenBySym = flag == SYM_FOREIGN_VIS || flag == SYM_FOREIGN_HID;
       bool   userHidden  = hiddenBySym ? flag == SYM_FOREIGN_HID
-                                       : ObjectGetInteger(0, nm, OBJPROP_TIMEFRAMES) == OBJ_NO_PERIODS;
+                           : ObjectGetInteger(0, nm, OBJPROP_TIMEFRAMES) == OBJ_NO_PERIODS;
       if(hiddenBySym)
          sym = StringSubstr(sym, 0, fl);
       if(sym != "" && sym != _Symbol)
@@ -3633,7 +3863,7 @@ void LoadFromChart()
      }
    g_hidden = anyHidden;
 
-   // remove orphans and objects from older versions; hide boxes of other symbols
+// remove orphans and objects from older versions; hide boxes of other symbols
    string junk[];
    total = ObjectsTotal(0, 0, -1);
    for(int k = 0; k < total; k++)
@@ -3688,11 +3918,20 @@ void LoadFromChart()
 // not single box) of this symbol + timeframe that has boxes not on the chart yet.
 #define PREV_KEEP 5
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 string TfName() { return StringSubstr(EnumToString(_Period), 7); }   // PERIOD_M5 -> M5
 string BakName() { return IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN)) + "_" + SafeFileName(_Symbol) + "_" + TfName(); }
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 string BakDir()  { return "PositionPlannerPro\\backup\\"; }
 string BakBase() { return BakDir() + BakName(); }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 string BoxesSig()
   {
    string r = "";
@@ -3706,6 +3945,9 @@ string BoxesSig()
    return r;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool SameBoxLv(const SPos &a, const SPos &b)
   {
    if(a.ticket > 0 || b.ticket > 0)
@@ -3715,6 +3957,9 @@ bool SameBoxLv(const SPos &a, const SPos &b)
           MathAbs(a.tp - b.tp) < _Point * 0.5;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool OnChartAlready(const SPos &b)
   {
    for(int i = 0; i < ArraySize(g_pos); i++)
@@ -3816,46 +4061,53 @@ bool ReadBoxesFile(const string file, SPos &out[], string &err, bool &lockedOnly
             b.ticket = (val == "null") ? 0 : StringToInteger(val);
             got |= 1;
            }
-         else if(key == "direction")
-           {
-            b.dir = (val == "long") ? 1 : (val == "short" ? -1 : 0);
-            got |= 2;
-           }
-         else if(key == "locked")
-            b.locked = (val == "true");
-         else if(key == "entry")
-           {
-            b.entry = NormPrice(StringToDouble(val));
-            got |= 4;
-           }
-         else if(key == "stop")
-           {
-            if(val != "null")
+         else
+            if(key == "direction")
               {
-               b.sl = NormPrice(StringToDouble(val));
-               hasStop = true;
+               b.dir = (val == "long") ? 1 : (val == "short" ? -1 : 0);
+               got |= 2;
               }
-            got |= 8;
-           }
-         else if(key == "target")
-           {
-            if(val != "null")
-              {
-               b.tp = NormPrice(StringToDouble(val));
-               hasTarget = true;
-              }
-            got |= 16;
-           }
-         else if(key == "time_start")
-           {
-            b.t1 = JParseTime(val);
-            got |= 32;
-           }
-         else if(key == "time_end")
-           {
-            b.t2 = JParseTime(val);
-            got |= 64;
-           }
+            else
+               if(key == "locked")
+                  b.locked = (val == "true");
+               else
+                  if(key == "entry")
+                    {
+                     b.entry = NormPrice(StringToDouble(val));
+                     got |= 4;
+                    }
+                  else
+                     if(key == "stop")
+                       {
+                        if(val != "null")
+                          {
+                           b.sl = NormPrice(StringToDouble(val));
+                           hasStop = true;
+                          }
+                        got |= 8;
+                       }
+                     else
+                        if(key == "target")
+                          {
+                           if(val != "null")
+                             {
+                              b.tp = NormPrice(StringToDouble(val));
+                              hasTarget = true;
+                             }
+                           got |= 16;
+                          }
+                        else
+                           if(key == "time_start")
+                             {
+                              b.t1 = JParseTime(val);
+                              got |= 32;
+                             }
+                           else
+                              if(key == "time_end")
+                                {
+                                 b.t2 = JParseTime(val);
+                                 got |= 64;
+                                }
         }
       // depth after this line (our strings never contain braces; brackets in symbols come in pairs)
       for(int k = 0; k < StringLen(ln); k++)
@@ -3866,8 +4118,9 @@ bool ReadBoxesFile(const string file, SPos &out[], string &err, bool &lockedOnly
             depth++;
             started = true;
            }
-         else if(ch == '}' || ch == ']')
-            depth--;
+         else
+            if(ch == '}' || ch == ']')
+               depth--;
         }
       if(depth < 0)
         {
@@ -3918,8 +4171,8 @@ bool ReadBoxesFile(const string file, SPos &out[], string &err, bool &lockedOnly
       err = "not a PositionPlannerPro file";
       return false;
      }
-   // position ids of another account / server mean nothing here -> normal boxes. Older files
-   // without the account are taken as this account's (they were written by this terminal).
+// position ids of another account / server mean nothing here -> normal boxes. Older files
+// without the account are taken as this account's (they were written by this terminal).
    if((acc >= 0 && acc != AccountInfoInteger(ACCOUNT_LOGIN)) || (srv != "" && srv != AccountInfoString(ACCOUNT_SERVER)))
      {
       int w = 0;
@@ -3944,6 +4197,9 @@ bool ReadBoxesFile(const string file, SPos &out[], string &err, bool &lockedOnly
    return true;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 int CountNew(const SPos &bx[])
   {
    int c = 0;
@@ -3953,6 +4209,9 @@ int CountNew(const SPos &bx[])
    return c;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void AddCand(string &cand[], datetime &when[], const string f)
   {
    int n = ArraySize(cand);
@@ -4033,6 +4292,9 @@ string FindRestoreFile(int &total, int &fresh)
    return "";
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void RestoreClick()
   {
    if(g_restArmed != 0 && (GetTickCount() - g_restArmed) < RESTORE_ARM_MS && g_restFile != "")
@@ -4086,6 +4348,9 @@ void RestoreClick()
    Print(StringFormat("PositionPlannerPro: Restore armed - %d of %d box(es) from %s", fresh, total, g_restFile));
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool WStr(const int h, const string v, bool &ok)
   {
    if(ok && FileWriteString(h, v) <= 0)
@@ -4139,7 +4404,7 @@ bool WriteBackup(const string file)
    WStr(h, (cnt > 0 ? "\n  " : "") + "]\n}\n", ok);
    FileFlush(h);
    FileClose(h);
-   // read back: complete and the same number of boxes
+// read back: complete and the same number of boxes
    SPos chk[];
    string err;
    bool lo;
@@ -4218,6 +4483,9 @@ string NewPrevName()
    return "";
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void MaybeBackup()
   {
    string sig = BoxesSig();
@@ -4264,8 +4532,8 @@ void MaybeBackup()
 int OnInit()
   {
    IndicatorSetString(INDICATOR_SHORTNAME, PP_VERSION);
-   // tells the order script that this indicator protects its confirmation dialog;
-   // the text is a heartbeat (OnTimer), so a marker left by an old / removed instance is not trusted
+// tells the order script that this indicator protects its confirmation dialog;
+// the text is a heartbeat (OnTimer), so a marker left by an old / removed instance is not trusted
    EventSetTimer(1);
    if(ObjectFind(0, "PPO_CAP") < 0)
      {
@@ -4276,7 +4544,7 @@ int OnInit()
       ObjectSetInteger(0, "PPO_CAP", OBJPROP_HIDDEN, true);
       ObjectSetInteger(0, "PPO_CAP", OBJPROP_TIMEFRAMES, OBJ_NO_PERIODS);
      }
-   // a menu brought back by MT5's Ctrl+Z (older versions deleted it) shows as an empty frame
+// a menu brought back by MT5's Ctrl+Z (older versions deleted it) shows as an empty frame
    if(ObjectFind(0, MenuObj()) >= 0)
       ObjectSetInteger(0, MenuObj(), OBJPROP_TIMEFRAMES, OBJ_NO_PERIODS);
    if(InpRiskValue <= 0)
@@ -4291,8 +4559,8 @@ int OnInit()
    LoadFromChart();
    if(!InpShowExport)
       DropButton("EXPORT");
-   // Restore: with Export or Auto backup, or when the chart is empty and a backup is waiting
-   // (e.g. the indicator was removed and added again)
+// Restore: with Export or Auto backup, or when the chart is empty and a backup is waiting
+// (e.g. the indicator was removed and added again)
    if(!InpShowExport && !InpAutoBackup && !(ArraySize(g_pos) == 0 && FileIsExist(BakBase() + ".json")))
       DropButton("RESTORE");
    if(!InpShowUndo)
@@ -4324,6 +4592,9 @@ int OnInit()
    return(INIT_SUCCEEDED);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void OnTimer()
   {
    if(ObjectFind(0, "PPO_CAP") >= 0)
@@ -4331,6 +4602,9 @@ void OnTimer()
    OrderDialogOpen();   // closed dialog without a mouse event / tick, or a crash: scrolling back on
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void OnDeinit(const int reason)
   {
    EventKillTimer();
@@ -4343,8 +4617,8 @@ void OnDeinit(const int reason)
      }
    CloseMenu();             // also gives mouse scrolling back
    BlockTradeDrag(false);   // always give trade-level dragging + MT5 context menu back
-   // Only a real removal cleans the chart. On input change / recompile / TF change
-   // the new instance is already running and reuses these objects.
+// Only a real removal cleans the chart. On input change / recompile / TF change
+// the new instance is already running and reuses these objects.
    if(reason == REASON_REMOVE)
      {
       // the boxes are deleted with the indicator -> always keep them in the backup file first
@@ -4364,6 +4638,9 @@ void OnDeinit(const int reason)
    ChartRedraw();
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 int OnCalculate(const int rates_total,
                 const int prev_calculated,
                 const datetime &time[],
@@ -4386,7 +4663,7 @@ int OnCalculate(const int rates_total,
    CheckEntryAlerts();
    if(g_dlgScroll || ObjectFind(0, "PPO_DLG") >= 0)
       OrderDialogOpen();   // the dialog may have closed without a mouse event: scroll back on
-   // the visible (active / hovered) box follows every tick, like MT5's P&L
+// the visible (active / hovered) box follows every tick, like MT5's P&L
    if(!g_drag.on)
      {
       bool upd = false;
@@ -4415,7 +4692,7 @@ int OnCalculate(const int rates_total,
          ChartRedraw();
      }
 
-   // refresh texts (balance / tick value may change) at most every 2 s
+// refresh texts (balance / tick value may change) at most every 2 s
    uint now = GetTickCount();
    if(!g_drag.on && now - g_lastRefresh >= 2000)
      {
@@ -4465,6 +4742,9 @@ string g_menuKeys[];
 string g_menuText[];
 string g_menuShort[];   // shortcut shown on the right
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 string MenuObj() { return UIP + "MENU"; }
 string MenuRes() { return "::PPMENU_" + g_inst; }
 
@@ -4489,6 +4769,9 @@ int BoxAt(const int x, const int y)
    return best;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void MenuAdd(const string key, const string text, const string shortcut = "")
   {
    int n = ArraySize(g_menuKeys);
@@ -4542,7 +4825,7 @@ void DrawMenu()
    uint data[];
    ArrayResize(data, w * h);
    ArrayInitialize(data, 0);
-   // soft shadow (right + bottom)
+// soft shadow (right + bottom)
    for(int y = MENU_SHADOW; y < h; y++)
       for(int x = MENU_SHADOW; x < w; x++)
         {
@@ -4576,7 +4859,7 @@ void DrawMenu()
      }
    ResourceCreate(MenuRes(), data, w, h, 0, 0, w, COLOR_FORMAT_ARGB_NORMALIZE);
 
-   // keep it inside the chart
+// keep it inside the chart
    int cw = (int)ChartGetInteger(0, CHART_WIDTH_IN_PIXELS), ch = (int)ChartGetInteger(0, CHART_HEIGHT_IN_PIXELS);
    if(g_menuX + w > cw)
       g_menuX = MathMax(0, cw - w);
@@ -4599,6 +4882,9 @@ void DrawMenu()
    SetCommon(o, false, 100, true);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void MPix(uint &data[], const int w, const int x, const int y, const color c)
   {
    if(x >= 0 && x < w && y >= 0 && y * w + x < ArraySize(data))
@@ -4664,6 +4950,9 @@ void MenuIcon(uint &data[], const int w, const string key, const int cx, const i
            }
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void OpenMenu(const int id, const int x, const int y)
   {
    int i = FindPos(id);
@@ -4684,7 +4973,7 @@ void OpenMenu(const int id, const int x, const int y)
    MenuAdd("LOCK", g_pos[i].locked ? "Unlock" : "Lock");
    MenuAdd("EXP",  "Export box");
    MenuAdd("SEP",  "");
-   // right-click on a selected box keeps the selection: Delete then removes all selected
+// right-click on a selected box keeps the selection: Delete then removes all selected
    bool inSel = id == g_active || IsSel(id);
    if(inSel && id != g_active)
      {
@@ -4718,18 +5007,24 @@ void OpenMenu(const int id, const int x, const int y)
    ChartRedraw();
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void CloseMenu()
   {
    if(g_menuId < 0)
       return;
    g_menuId = -1;
-   // hidden, never deleted: MT5's own Ctrl+Z (undo object deletion) would bring a deleted menu
-   // back as an empty red frame
+// hidden, never deleted: MT5's own Ctrl+Z (undo object deletion) would bring a deleted menu
+// back as an empty red frame
    ObjectSetInteger(0, MenuObj(), OBJPROP_TIMEFRAMES, OBJ_NO_PERIODS);
    ChartSetInteger(0, CHART_MOUSE_SCROLL, g_menuScrollWas);
    ChartRedraw();
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 int MenuRowAt(const int x, const int y)
   {
    if(g_menuId < 0 || x < g_menuX || x >= g_menuX + g_menuW || y < g_menuY || y >= g_menuY + g_menuH)
@@ -4742,6 +5037,9 @@ int MenuRowAt(const int x, const int y)
    return -1;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void MenuHover(const int x, const int y)
   {
    int row = MenuRowAt(x, y);
@@ -4752,6 +5050,9 @@ void MenuHover(const int x, const int y)
    ChartRedraw();
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void MenuAction(const int row)
   {
    int id = g_menuId;
@@ -4778,6 +5079,9 @@ void MenuAction(const int row)
    ChartRedraw();
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void OnButton(const string key)
   {
    Dbg("button " + key);
@@ -4791,65 +5095,68 @@ void OnButton(const string key)
       if(key == "EXPORT")
          ExportJson();
       else
-      if(key == "RESTORE")
-         RestoreClick();
-      else
-      if(key == "STATS")
-        {
-         g_showStats = !g_showStats;
-         Dbg(g_showStats ? "stats shown" : "stats hidden");
-        }
-      else
-      if(key == "PREV" || key == "NEXT")
-         Navigate(key == "NEXT" ? 1 : -1);
-      else
-      if(key == "CNT")
-        {
-         int i = FindPos(g_active);
-         if(i >= 0)
-            CenterOn(g_pos[i]);
+         if(key == "RESTORE")
+            RestoreClick();
          else
-            Navigate(1);
-        }
-      else
-         if(key == "LOCK")
-           {
-            int i = FindPos(g_active);
-            if(i >= 0)
+            if(key == "STATS")
               {
-               PushUndo();
-               g_pos[i].locked = !g_pos[i].locked;
-               DrawPos(g_pos[i]);
-               DbgPos(g_pos[i].locked ? "locked" : "unlocked", g_pos[i]);
-              }
-           }
-         else
-            if(key == "HIDE")
-              {
-               SetHidden(!g_hidden);
-               Dbg(g_hidden ? "hidden" : "shown");
+               g_showStats = !g_showStats;
+               Dbg(g_showStats ? "stats shown" : "stats hidden");
               }
             else
-                  if(key == "UNDO")
-                     Undo();
-                  else
-                  if(key == "CLEAR")
+               if(key == "PREV" || key == "NEXT")
+                  Navigate(key == "NEXT" ? 1 : -1);
+               else
+                  if(key == "CNT")
                     {
-                     if(g_clearArmed != 0 && (GetTickCount() - g_clearArmed) < CLEAR_ARM_MS)
+                     int i = FindPos(g_active);
+                     if(i >= 0)
+                        CenterOn(g_pos[i]);
+                     else
+                        Navigate(1);
+                    }
+                  else
+                     if(key == "LOCK")
                        {
-                        g_clearArmed = 0;
-                        DeleteAllPos();
+                        int i = FindPos(g_active);
+                        if(i >= 0)
+                          {
+                           PushUndo();
+                           g_pos[i].locked = !g_pos[i].locked;
+                           DrawPos(g_pos[i]);
+                           DbgPos(g_pos[i].locked ? "locked" : "unlocked", g_pos[i]);
+                          }
                        }
                      else
-                        g_clearArmed = GetTickCount();
-                    }
+                        if(key == "HIDE")
+                          {
+                           SetHidden(!g_hidden);
+                           Dbg(g_hidden ? "hidden" : "shown");
+                          }
+                        else
+                           if(key == "UNDO")
+                              Undo();
+                           else
+                              if(key == "CLEAR")
+                                {
+                                 if(g_clearArmed != 0 && (GetTickCount() - g_clearArmed) < CLEAR_ARM_MS)
+                                   {
+                                    g_clearArmed = 0;
+                                    DeleteAllPos();
+                                   }
+                                 else
+                                    g_clearArmed = GetTickCount();
+                                }
    UpdatePanel();
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void OnChartEvent(const int id, const long &lparam, const double &dparam, const string &sparam)
   {
    HandleChartEvent(id, lparam, dparam, sparam);
-   // auto backup after a change (throttled for mouse moves; never in the middle of a drag)
+// auto backup after a change (throttled for mouse moves; never in the middle of a drag)
    if(InpAutoBackup && !g_drag.on && (id != CHARTEVENT_MOUSE_MOVE || GetTickCount() - g_bakCheck >= 500))
      {
       g_bakCheck = GetTickCount();
@@ -4921,6 +5228,9 @@ bool OrderDialogOpen()
    return false;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void HandleChartEvent(const int id, const long &lparam, const double &dparam, const string &sparam)
   {
    if(id == CHARTEVENT_MOUSE_MOVE)
@@ -5020,7 +5330,7 @@ void HandleChartEvent(const int id, const long &lparam, const double &dparam, co
       return;
      }
 
-   // order dialog open: Esc = Cancel, every other key is ignored (no Delete of the box)
+// order dialog open: Esc = Cancel, every other key is ignored (no Delete of the box)
    if(id == CHARTEVENT_KEYDOWN && OrderDialogOpen())
      {
       if(lparam == 27)

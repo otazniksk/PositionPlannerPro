@@ -12,7 +12,7 @@
 //|   2. confirmation dialog on the chart: Send = send, Cancel (or   |
 //|      no click in 60 s) = nothing                                 |
 //| Tip: Navigator -> Scripts -> PositionPlannerProOrder -> right click|
-//|      -> Set hotkey (e.g. Ctrl+Shift+O).                          |
+//|      -> Set hotkey (e.g. Ctrl+O).                                |
 //+------------------------------------------------------------------+
 //| MIT License                                                      |
 //|                                                                  |
@@ -42,7 +42,7 @@
 #property copyright "Copyright 2026, otaznik.sk - Michal Škop"
 #property link      "https://www.mql5.com/en/users/otazniksk"
 // Internal version: raise it with every change.
-#define PPO_VERSION "1.11"
+#define PPO_VERSION "1.12"
 #property version   PPO_VERSION
 #property description "Places an order from the active PositionPlannerPro box - always asks first."
 #property description "MIT License - free and open source:"
@@ -65,6 +65,9 @@ input int           InpDeviation = 10;           // Market: max price change aft
 #define CMT_PFX "PositionPlannerPro #"   // order comment + box number
 #define MAX_CONFIRM 5   // price / box changed after "Yes" -> ask again, at most this many times
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void Info(const string msg, const uint icon = MB_ICONINFORMATION)
   {
    Print(TITLE, ": ", msg);
@@ -73,6 +76,9 @@ void Info(const string msg, const uint icon = MB_ICONINFORMATION)
 
 string Px(const double v) { return DoubleToString(v, _Digits); }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 int LotDigits(const double step)
   {
    int d = 0;
@@ -81,6 +87,9 @@ int LotDigits(const double step)
    return d;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 double NormPrice(const double price)
   {
    double ts = SymbolInfoDouble(_Symbol, SYMBOL_TRADE_TICK_SIZE);
@@ -113,6 +122,9 @@ bool ParseNum(const string s, double &v)
    return MathIsValidNumber(v);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool ParseLong(const string s, long &v)
   {
    int n = StringLen(s), digits = 0;
@@ -137,17 +149,20 @@ bool ParseLong(const string s, long &v)
 // sl / tp: exactly "0" = none, otherwise a price that must be > 0.
 struct SBox
   {
-   string sym;
-   int    id;
-   int    dir;
-   double entry;
-   double sl;      // 0 = none
-   double tp;      // 0 = none
-   double lots;
-   long   ticket;
-   double riskSet; // risk set in the indicator inputs, money (0 = fixed lots)
+   string            sym;
+   int               id;
+   int               dir;
+   double            entry;
+   double            sl;      // 0 = none
+   double            tp;      // 0 = none
+   double            lots;
+   long              ticket;
+   double            riskSet; // risk set in the indicator inputs, money (0 = fixed lots)
   };
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool SameBox(const SBox &a, const SBox &b)
   {
    return a.sym == b.sym && a.id == b.id && a.dir == b.dir && a.entry == b.entry &&
@@ -187,6 +202,9 @@ bool JoinChunks(const string &h[], string &raw)
    return StringLen(raw) == len;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool ReadBox(SBox &b, string &err)
   {
    ZeroMemory(b);
@@ -313,6 +331,9 @@ double DirVolume(const int dir)
    return v;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool CheckVolume(const SBox &b, double &lots, int &ld, string &err)
   {
    double step = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_STEP);
@@ -373,6 +394,9 @@ public:
      }
   };
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void SetupTrade(CPPTrade &trade)
   {
    trade.SetDeviationInPoints(MathMax(InpDeviation, 0));
@@ -387,25 +411,25 @@ bool Place(CPPTrade &trade, const SBox &b, const bool market, const ENUM_ORDER_T
    if(!market)
       return trade.OrderOpen(_Symbol, pType, lots, 0, b.entry, b.sl, b.tp, ORDER_TIME_GTC, 0, comment);
    return b.dir > 0 ? trade.Buy(lots, _Symbol, price, b.sl, b.tp, comment)
-                    : trade.Sell(lots, _Symbol, price, b.sl, b.tp, comment);
+          : trade.Sell(lots, _Symbol, price, b.sl, b.tp, comment);
   }
 
 //--- everything that depends on the current price -------------------
 struct SPlan
   {
-   double          ref;     // price at which the order would fill now (Ask buy / Bid sell)
-   ENUM_ORDER_TYPE pType;   // pending type
-   string          pName;
-   string          msg;     // confirmation text (log)
+   double            ref;     // price at which the order would fill now (Ask buy / Bid sell)
+   ENUM_ORDER_TYPE   pType;   // pending type
+   string            pName;
+   string            msg;     // confirmation text (log)
    // the same for the confirmation dialog ("" = not shown)
-   string          what;    // e.g. SELL LIMIT 0.03 lot @ 1.09060
-   string          sub;     // order kind + current price
-   string          slPx, slMoney, slPct;
-   string          tpPx, tpMoney, tpPct;
-   string          rr, mrg, freeLbl, freeVal;
-   string          notes;   // extra lines (market execution, netting)
-   string          sendLbl; // e.g. Send SELL LIMIT
-   string          warn;    // highlighted warnings (already placed, risk above the setting)
+   string            what;    // e.g. SELL LIMIT 0.03 lot @ 1.09060
+   string            sub;     // order kind + current price
+   string            slPx, slMoney, slPct;
+   string            tpPx, tpMoney, tpPct;
+   string            rr, mrg, freeLbl, freeVal;
+   string            notes;   // extra lines (market execution, netting)
+   string            sendLbl; // e.g. Send SELL LIMIT
+   string            warn;    // highlighted warnings (already placed, risk above the setting)
   };
 
 // distance in whole points, >= stops level and > 0
@@ -442,6 +466,9 @@ bool RiskAt(const int dir, const double lots, const double open, const double sl
    return risk > 0;   // SL on the wrong side of the open price -> no risk figure
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool MakePlan(const SBox &b, const bool market, const double lots, const int ld, SPlan &pl, string &err)
   {
    MqlTick tick;
@@ -460,7 +487,7 @@ bool MakePlan(const SBox &b, const bool market, const double lots, const int ld,
    StringReplace(pl.pName, "_", " ");
    string side = dir > 0 ? "BUY" : "SELL";
 
-   //--- stops level: pending entry vs. price, SL / TP vs. entry (pending) or vs. Bid/Ask (market)
+//--- stops level: pending entry vs. price, SL / TP vs. entry (pending) or vs. Bid/Ask (market)
    long stopsPts = SymbolInfoInteger(_Symbol, SYMBOL_TRADE_STOPS_LEVEL);
    string lvl = stopsPts > 0 ? StringFormat(" (broker minimum %I64d points)", stopsPts) : "";
    if(!market)
@@ -489,31 +516,31 @@ bool MakePlan(const SBox &b, const bool market, const double lots, const int ld,
         }
      }
 
-   //--- confirmation text; money at SL / TP exact (OrderCalcProfit) from the real open price
+//--- confirmation text; money at SL / TP exact (OrderCalcProfit) from the real open price
    string cur = AccountInfoString(ACCOUNT_CURRENCY);
    double bal = AccountInfoDouble(ACCOUNT_BALANCE);
    string what = market ? StringFormat("%s %s lot at market now (~%s)", side, DoubleToString(lots, ld), Px(pl.ref))
-                        : StringFormat("%s %s lot @ %s", pl.pName, DoubleToString(lots, ld), Px(b.entry));
+                 : StringFormat("%s %s lot @ %s", pl.pName, DoubleToString(lots, ld), Px(b.entry));
    string msg = StringFormat("Box #%d   %s %s\n\n", b.id, _Symbol, dir > 0 ? "LONG" : "SHORT");
    msg += what + "\n\n";
    double open = market ? pl.ref : b.entry;
    double mSL = 0, mTP = 0;
    bool   hasSL = RiskAt(dir, lots, open, b.sl, mSL);
    bool   hasTP = b.tp > 0 && OrderCalcProfit(dir > 0 ? ORDER_TYPE_BUY : ORDER_TYPE_SELL, _Symbol, lots, open, b.tp, mTP) && mTP > 0;
-   // warnings; 5 % tolerance: the indicator computes the lot from the tick value, here it is exact
+// warnings; 5 % tolerance: the indicator computes the lot from the tick value, here it is exact
    pl.warn = "";
    int placed = CountPlaced(b.id);
    if(placed > 0)
       pl.warn += StringFormat("Already placed: %d open order(s) / position(s)\nwith the comment %s%d.", placed, CMT_PFX, b.id);
    if(hasSL && b.riskSet > 0 && mSL > b.riskSet * 1.05)
       pl.warn += (pl.warn != "" ? "\n" : "") + StringFormat("Risk %.2f %s is higher than your setting (%.2f %s).", mSL, cur, b.riskSet, cur);
-   // % of balance only when the balance is known (> 0) - otherwise left out, never 0 %
+// % of balance only when the balance is known (> 0) - otherwise left out, never 0 %
    string sTxt = Px(b.sl) + (hasSL ? StringFormat("     -%.2f %s", mSL, cur) + (bal > 0 ? StringFormat(" (%.2f%%)", mSL / bal * 100) : "") : "");
    string tTxt = b.tp <= 0 ? "none" : Px(b.tp) + (hasTP ? StringFormat("     +%.2f %s", mTP, cur) + (bal > 0 ? StringFormat(" (%.2f%%)", mTP / bal * 100) : "") : "");
    pl.what  = market ? StringFormat("%s %s lot @ market", side, DoubleToString(lots, ld))
-                     : StringFormat("%s %s lot @ %s", pl.pName, DoubleToString(lots, ld), Px(b.entry));
+              : StringFormat("%s %s lot @ %s", pl.pName, DoubleToString(lots, ld), Px(b.entry));
    pl.sub   = market ? StringFormat("Market now · %s %s · max. change %d points", dir > 0 ? "Ask" : "Bid", Px(pl.ref), MathMax(InpDeviation, 0))
-                     : StringFormat("Pending at box entry · current %s %s", dir > 0 ? "Ask" : "Bid", Px(pl.ref));
+              : StringFormat("Pending at box entry · current %s %s", dir > 0 ? "Ask" : "Bid", Px(pl.ref));
    pl.sendLbl = "Send " + (market ? side : pl.pName);
    pl.slPx    = Px(b.sl);
    pl.slMoney = hasSL ? StringFormat("−%.2f %s", mSL, cur) : "";
@@ -528,7 +555,7 @@ bool MakePlan(const SBox &b, const bool market, const double lots, const int ld,
    if(hasSL && hasTP)
       msg += StringFormat("R:R        %.2f\n", mTP / mSL);
 
-   //--- dry run of the exact request on the trade server rules (OrderCheck)
+//--- dry run of the exact request on the trade server rules (OrderCheck)
    CPPTrade dry;
    SetupTrade(dry);
    dry.m_dry = true;
@@ -540,9 +567,9 @@ bool MakePlan(const SBox &b, const bool market, const double lots, const int ld,
       return false;
      }
 
-   // Margin of THIS order alone (OrderCalcMargin ignores other positions / orders - scripts may
-   // call it, indicators may not). Market: free margin after the order from OrderCheck, which
-   // includes the account's existing positions. Not shown if it cannot be calculated.
+// Margin of THIS order alone (OrderCalcMargin ignores other positions / orders - scripts may
+// call it, indicators may not). Market: free margin after the order from OrderCheck, which
+// includes the account's existing positions. Not shown if it cannot be calculated.
    double mrg = 0;
    if(OrderCalcMargin(dir > 0 ? ORDER_TYPE_BUY : ORDER_TYPE_SELL, _Symbol, lots, open, mrg) && mrg > 0)
      {
@@ -611,22 +638,35 @@ bool CheckNetting(string &err)
 
 struct SDlgSkin
   {
-   color bg, bd, fg, dim, row, btn, btnFg;
+   color             bg, bd, fg, dim, row, btn, btnFg;
   };
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void DlgSkin(SDlgSkin &k)
   {
    color cb = (color)ChartGetInteger(0, CHART_COLOR_BACKGROUND);
    double lum = 0.299 * (cb & 0xFF) + 0.587 * ((cb >> 8) & 0xFF) + 0.114 * ((cb >> 16) & 0xFF);
    if(lum < 128)   // dark chart
      {
-      k.bg = C'28,32,38';   k.bd = C'50,57,67';    k.fg = C'230,233,237';
-      k.dim = C'141,151,163'; k.row = C'35,40,48'; k.btn = C'43,49,58'; k.btnFg = C'215,220,226';
+      k.bg = C'28,32,38';
+      k.bd = C'50,57,67';
+      k.fg = C'230,233,237';
+      k.dim = C'141,151,163';
+      k.row = C'35,40,48';
+      k.btn = C'43,49,58';
+      k.btnFg = C'215,220,226';
      }
    else
      {
-      k.bg = C'255,255,255'; k.bd = C'200,206,214'; k.fg = C'29,34,41';
-      k.dim = C'107,116,128'; k.row = C'244,246,248'; k.btn = C'232,236,240'; k.btnFg = C'43,49,58';
+      k.bg = C'255,255,255';
+      k.bd = C'200,206,214';
+      k.fg = C'29,34,41';
+      k.dim = C'107,116,128';
+      k.row = C'244,246,248';
+      k.btn = C'232,236,240';
+      k.btnFg = C'43,49,58';
      }
   }
 
@@ -676,6 +716,9 @@ void FillRound(uint &d[], const int w, const int h, const int x0, const int y0, 
 
 bool g_drawOk = true;   // false after a failed text call -> the dialog is not used
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void DText(uint &d[], const int w, const int h, const string t, const int x, const int y, const uint anchor,
            const color c, const int pt10, const int weight = FW_NORMAL)
   {
@@ -686,6 +729,9 @@ void DText(uint &d[], const int w, const int h, const string t, const int x, con
       g_drawOk = false;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 int SplitLines(const string s, string &out[])
   {
    ArrayResize(out, 0);
@@ -720,7 +766,7 @@ bool DrawDialog(const SBox &b, const SPlan &pl, const string note, const int sec
    string nl[], ol[];
    int nn = SplitLines(note, nl), no = SplitLines(pl.notes, ol);
 
-   // scale: height of 9 pt text vs. 100 % display scaling (~15 px)
+// scale: height of 9 pt text vs. 100 % display scaling (~15 px)
    uint tw0 = 0, th0 = 0;
    if(!TextSetFont(DLG_FONT, -90, FW_NORMAL) || !TextGetSize("Ag", tw0, th0) || th0 == 0)
       return false;
@@ -728,7 +774,7 @@ bool DrawDialog(const SBox &b, const SPlan &pl, const string note, const int sec
    int pad = (int)MathRound(DLG_PAD * f), row = (int)MathRound(DLG_ROW * f), head = (int)MathRound(40 * f);
    int gap = (int)MathRound(18 * f), btnH = (int)MathRound(DLG_BTN_H * f);
 
-   // table rows: label | price | money | %
+// table rows: label | price | money | %
    string lab[5], v1[5], v2[5], v3[5];
    color  c2[5];
    bool   use[5];
@@ -738,11 +784,25 @@ bool DrawDialog(const SBox &b, const SPlan &pl, const string note, const int sec
       c2[i] = k.fg;
       use[i] = true;
      }
-   lab[0] = "Stop";   v1[0] = pl.slPx; v2[0] = pl.slMoney; v3[0] = pl.slPct; c2[0] = COL_SHORT;
-   lab[1] = "Target"; v1[1] = pl.tpPx; v2[1] = pl.tpMoney; v3[1] = pl.tpPct; c2[1] = COL_LONG;
-   lab[2] = "R:R";    v1[2] = pl.rr;      use[2] = pl.rr != "";
-   lab[3] = "Margin"; v2[3] = pl.mrg;     use[3] = pl.mrg != "";
-   lab[4] = pl.freeLbl; v2[4] = pl.freeVal; use[4] = pl.freeVal != "";
+   lab[0] = "Stop";
+   v1[0] = pl.slPx;
+   v2[0] = pl.slMoney;
+   v3[0] = pl.slPct;
+   c2[0] = COL_SHORT;
+   lab[1] = "Target";
+   v1[1] = pl.tpPx;
+   v2[1] = pl.tpMoney;
+   v3[1] = pl.tpPct;
+   c2[1] = COL_LONG;
+   lab[2] = "R:R";
+   v1[2] = pl.rr;
+   use[2] = pl.rr != "";
+   lab[3] = "Margin";
+   v2[3] = pl.mrg;
+   use[3] = pl.mrg != "";
+   lab[4] = pl.freeLbl;
+   v2[4] = pl.freeVal;
+   use[4] = pl.freeVal != "";
    int wL = 0, wP = 0, wM = 0, wC = 0, rows = 0;
    for(int i = 0; i < 5; i++)
      {
@@ -767,7 +827,7 @@ bool DrawDialog(const SBox &b, const SPlan &pl, const string note, const int sec
       W = MathMax(W, 2 * pad + TW(nl[i], 90, FW_BOLD));
    for(int i = 0; i < no; i++)
       W = MathMax(W, 2 * pad + TW(ol[i], 85));
-   // right-align the columns to the table edge when the dialog is wider than the table
+// right-align the columns to the table edge when the dialog is wider than the table
    int shift = (W - pad - in) - xC;
    if(shift > 0)
      {
@@ -859,6 +919,9 @@ bool DrawDialog(const SBox &b, const SPlan &pl, const string note, const int sec
           DlgButton(DLG_SEND, pl.sendLbl, x0 + pad + bw + bgap, y0 + btnY, bw, btnH, dc, clrWhite, dc);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool DlgButton(const string n, const string text, const int x, const int y, const int w, const int h,
                const color bg, const color fg, const color bd)
   {
@@ -883,6 +946,9 @@ bool DlgButton(const string n, const string text, const int x, const int y, cons
    return ObjectGetInteger(0, n, OBJPROP_STATE) == 0;   // must start released
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void DlgBeat()
   {
    if(ObjectFind(0, DLG_HB) < 0)
@@ -907,18 +973,27 @@ color Mix(const color c, const double t)
    return (color)(r | (g << 8) | (b << 16));
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool OverObj(const string n, const int x, const int y)
   {
    int ox = (int)ObjectGetInteger(0, n, OBJPROP_XDISTANCE), oy = (int)ObjectGetInteger(0, n, OBJPROP_YDISTANCE);
    return x >= ox && x < ox + ObjectGetInteger(0, n, OBJPROP_XSIZE) && y >= oy && y < oy + ObjectGetInteger(0, n, OBJPROP_YSIZE);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void SetBtnColor(const string n, const color c)
   {
    ObjectSetInteger(0, n, OBJPROP_BGCOLOR, c);
    ObjectSetInteger(0, n, OBJPROP_BORDER_COLOR, c);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void DlgRemove()
   {
    ObjectDelete(0, DLG_HB);
@@ -960,7 +1035,7 @@ bool ConfirmOrder(const SBox &b, const SPlan &pl, const string note)
    uint start = GetTickCount();
    int  shown = DLG_TIMEOUT;
    bool send  = false;
-   // hover: the indicator writes the mouse position (scripts get no mouse events)
+// hover: the indicator writes the mouse position (scripts get no mouse events)
    SDlgSkin k;
    DlgSkin(k);
    bool  dark  = k.bg == C'28,32,38';
@@ -1018,6 +1093,9 @@ bool ConfirmOrder(const SBox &b, const SPlan &pl, const string note)
    return send;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void OnStart()
   {
    string err;
@@ -1074,10 +1152,10 @@ void OnStart()
          return;
         }
       if(market ? MathAbs(pl2.ref - pl.ref) > MathMax(InpDeviation, 0) * _Point + _Point * 0.5
-                : pl2.pType != pl.pType)
+         : pl2.pType != pl.pType)
         {
          note = market ? StringFormat("The price moved from %s to %s -\nvalues updated, please check again.", Px(pl.ref), Px(pl2.ref))
-                       : StringFormat("The price crossed the entry - the order is\nnow %s, please check again.", pl2.pName);
+                : StringFormat("The price crossed the entry - the order is\nnow %s, please check again.", pl2.pName);
          continue;
         }
       // pl (confirmed price) stays: the request price is the confirmed one, so the
@@ -1116,6 +1194,6 @@ void OnStart()
          Info(StringFormat("Result unknown: %u - %s\n\nThe order may have been placed. Check the Trade tab before you send it again.",
                            rc, trade.ResultRetcodeDescription()), MB_ICONWARNING);
       else
-      Info(StringFormat("Order failed: %u - %s", rc, trade.ResultRetcodeDescription()), MB_ICONERROR);
+         Info(StringFormat("Order failed: %u - %s", rc, trade.ResultRetcodeDescription()), MB_ICONERROR);
   }
 //+------------------------------------------------------------------+
