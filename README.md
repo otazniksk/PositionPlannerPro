@@ -11,6 +11,17 @@ The indicator only draws and calculates: **no DLL, no internet access, it never 
 modifies any order.** Placing an order from a box is a separate, optional script that always
 asks for confirmation.
 
+📖 **[User guide (wiki)](https://github.com/otazniksk/PositionPlannerPro/wiki)** – every feature, setting and message explained, with pictures.
+
+## Features
+- **Long / Short boxes** with draggable Entry, Stop and Target, lot size for your risk and risk/reward
+- **Trade simulation** on real bars: Target hit, Stop hit or the open result
+- **[Statistics](https://github.com/otazniksk/PositionPlannerPro/wiki/Statistics)**: win rate, total in R and money, drawdown – also for testing a strategy on past bars
+- **[Boxes from your real trades](https://github.com/otazniksk/PositionPlannerPro/wiki/Box-from-a-Real-Trade)** with the result from the account history
+- **[JSON export, backup and restore](https://github.com/otazniksk/PositionPlannerPro/wiki/Export-Backup-Restore)** of the boxes
+- **[Entry alerts](https://github.com/otazniksk/PositionPlannerPro/wiki/Entry-Alerts)** on the screen and on your phone
+- **[Orders from a box](https://github.com/otazniksk/PositionPlannerPro/wiki/Placing-an-Order)** with an optional script that always asks first
+
 ## Installation
 
 ### 1. Download
@@ -68,236 +79,38 @@ needs neither *Algo Trading* nor DLL imports.
 | <img src="docs/install-script.png" alt="PositionPlannerProOrder in the Navigator under Scripts" width="200"> | <img src="docs/install-hotkey-menu.png" alt="Set Hotkey in the right-click menu of the script" width="330"> | <img src="docs/install-hotkey.png" alt="Ctrl+O set for PositionPlannerProOrder" width="330"> |
 
 ### Updating
-1. Copy the new files over the old ones.
-2. Check the version in the chart's indicator list (Ctrl+I), e.g. *PositionPlannerPro (1.28)*. If the old
-   one still runs, remove the indicator and add it again. **Removing it deletes its boxes from the
-   chart**, but the boxes of the current symbol are saved to the backup file first.
-3. Click **Restore** twice to bring them back, on the same symbol and timeframe.
+Copy the new indicator and script over the old ones, then remove the indicator from the chart, add it again
+and click **Restore** twice. Details: [Updating](https://github.com/otazniksk/PositionPlannerPro/wiki/Installation#updating).
 
-Boxes of other symbols drawn on the same chart are not saved – switch the chart to their symbol and
-**Export** them first. The script needs nothing: it loads the new version every time it runs.
+## How to use it
+1. Click **Long** or **Short** in the panel, then click on the chart.
+2. Drag the left corners to set **Target** and **Stop**, the left circle to set **Entry**, the right handle to
+   change the width, or the inside of the box to move it.
+3. Read the lot size, risk/reward and result on the labels.
+4. **Right-click** a box to lock, export or delete it. **Ctrl+click** selects several boxes, **Undo** takes
+   back the last change.
 
-### Uninstalling
-Remove the indicator from the charts and delete the copied files. Exports and backups are in
-`MQL5\Files\PositionPlannerPro`.
+More: [Drawing and editing](https://github.com/otazniksk/PositionPlannerPro/wiki/Drawing-and-Editing) · [Reading a box](https://github.com/otazniksk/PositionPlannerPro/wiki/Reading-a-Box) ·
+[Mouse and keyboard](https://github.com/otazniksk/PositionPlannerPro/wiki/Mouse-and-Keyboard) · [Settings](https://github.com/otazniksk/PositionPlannerPro/wiki/Settings)
 
-## Position Planner Pro (indicator)
-
-### Usage
-- Click **Long** or **Short** in the panel, then click on the chart: the box starts at the clicked
-  bar, Entry at the clicked price, default Stop = 1.5 × ATR(14) (or fixed pips), Target by the
-  default R:R. The box is *Box width* bars wide, but no wider than the visible chart to the
-  right of the click, so on a zoomed-in chart or next to the last bar it does not run past the right
-  edge (the minimum is 2 bars, which can still reach past it when you click right at the edge).
-- Drag the handles, like TradingView:
-  - left corners: Target / Stop – up and down only, the box does not move sideways
-  - left circle: Entry (and the left edge)
-  - right middle: width only (shortening the box never moves your levels). When the box reaches
-    past the right edge of the chart, this handle (and the labels) stay at the visible edge, so you
-    can grab it and make the box shorter. If the left edge of the box is right at the chart edge
-    too, the left handles take precedence – move the box left first.
-- Drag the inside of the box to move it as a whole. Dragging Target across Entry flips
-  Long ↔ Short. A dashed crosshair shows the exact price while dragging.
-- Lines snap to your open trades and pending orders (can be disabled).
-- **Right-click** a box: Lock / Unlock, Export box (this box only, to
-  `MQL5\Files\PositionPlannerPro\<symbol>_<TF>_<time>_box<id>.json`, works without the Export button), Delete.
-- **Delete** key removes the active box, **Esc** cancels placement or closes the menu.
-- **Undo** (panel button, can be hidden in inputs) undoes the last change of the boxes: a new box, a drag
-  (move, levels, width), Lock / Unlock, Delete, Clear all and Restore – up to 30 steps back. The undo
-  history is kept only while the indicator runs: changing the timeframe, the symbol or the inputs starts
-  a new one. (Ctrl+Z is MT5's own shortcut for undoing object deletion and never reaches the indicator.)
-- **Ctrl+click** boxes to select several: each one shows its labels like the active box,
-  Ctrl+click a selected box again to deselect it, a normal click (or a click on the empty chart)
-  ends the selection. The **Delete** key or *Delete n boxes* in the right-click menu of a selected
-  box deletes all selected boxes. Ctrl+click never moves a box; the last Ctrl+clicked box is the
-  active one (e.g. for the order script).
-- A **locked** box cannot be moved, edited or deleted one by one: the Delete key skips it (also in a
-  multi-selection – the unlocked selected boxes are deleted, the locked ones stay; its menu then offers
-  *Delete n unlocked*), otherwise the menu shows *Delete (unlock first)* greyed out, and a part deleted
-  in the MT5 object list is put back (boxes of the current symbol; hidden boxes of other symbols are not
-  watched). Unlock it first to delete it – only **Clear all** deletes locked boxes too. Boxes linked to a
-  real trade are locked when created.
-
-### What you see
-- Target and Stop labels: price, distance (pips or points), money and % of balance.
-- Middle label: direction, lot size for your risk, Risk/Reward and the result.
-- Lot size is rounded down to the volume step, so the risk does not exceed your setting – except
-  when even the minimum lot risks more: then the minimum lot is used and marked `(MIN!)`.
-  A zero risk setting gives no lot size.
-- Trade simulation on real bars: when price reaches Entry inside the box, the tool checks whether Target
-  or Stop is hit first and shows *Target hit*, *Stop hit* or the open P&L (Bid for long / Ask for short).
-  One bar does not tell the order of prices inside it, so when it matters (Stop or Target inside the
-  entry bar, or Stop and Target in the same bar) the tool looks at the **M1 bars** inside that bar and
-  takes what really came first. The M1 bars are used only when they rebuild the chart bar exactly (open,
-  high, low, close and tick volume). If M1 cannot decide – the chart is M1 or above D1, the M1 history is
-  not loaded yet or does not match the bar, or everything happened in one minute – the simulation is
-  conservative: Stop and Target in the same bar = Stop; a Stop inside the entry bar = Stop; a Target
-  inside the entry bar alone does not count (the next bars decide). While MT5 is still loading M1 history
-  a box can first show the conservative result and then update itself. A box without Stop or Target (e.g.
-  an unlinked real-trade box) never "hits" the missing level.
-- Money is shown only when it can be calculated; otherwise the value is left out (never 0.00).
-- Labels and handles appear only for the hovered or clicked box.
-- The box keeps its exact start and end when you change the timeframe. On a higher timeframe it is
-  drawn (and simulated) on the bars that contain it, back on the lower one it is where you placed it.
-- Boxes belong to the symbol they were drawn on: when the chart switches to another symbol they
-  are hidden, and they come back when the chart returns to their symbol. **Clear all** removes
-  only the boxes of the current symbol.
-
-### Entry alert
-Off by default – enable *Alert when price reaches a box entry* in inputs. When the price the chart is
-built from (Bid, or Last on exchange symbols) crosses the entry of a box while the current time is inside
-the box, the indicator shows an MT5 alert with sound: *PositionPlannerPro EURUSD M30: Long box 3 entry
-1.09817 reached* (the number is the panel counter `◄ n / total ►`). Optionally also a push
-notification to the MetaTrader app on your phone (enable it in inputs and set your MetaQuotes ID in
-**Tools → Options → Notifications**).
-- Each box alerts once; moving its entry arms the alert again. After the indicator is reloaded
-  (timeframe or inputs changed) a box can alert once more if the price crosses its entry again
-  within the same bar.
-- No alert for a box whose entry was already reached on an earlier bar, and none for boxes linked to a
-  real trade (that trade is already open). While MT5 is still loading the history (or the chart history
-  does not reach back to the start of the box), no alert is given (it could not tell whether the entry
-  was reached before).
-- Push notifications are limited by MT5 (about 2 per second, 10 per minute); a push that MT5
-  refuses is reported in the Experts log, the popup alert is shown anyway.
-- Only while MT5 is running with the chart open – it is not a server-side alert.
-
-### Box from a real trade
-Click **Long** or **Short**, then click a trade arrow on the chart. The box is linked to that
-position and shows its real result from the account history: entry, initial SL/TP, exit,
-money incl. commission and swap and the close reason (Target hit, Stop hit, Break-even,
-Closed manually, Closed by EA, Stop out). Lots come from the real trade and % from the balance
-right before the entry, so changing the risk inputs never changes a linked box. Moving the box
-or editing its levels turns it into a normal simulated box.
-
-- A Stop / Target that was not on the opening order (added or moved after the entry) is shown as
-  *Stop (set later)* / *Target (set later)* – the box then uses the level of the position now or
-  at the close, which is not the initial one.
-- If the account history of the trade is not available, the box shows *Real result n/a* and is
-  left out of the statistics – it is never replaced by a simulated result.
-
-### Panel
-`Long | Short | Lock | Hide | Stats | Export | Restore | Clear all | Undo | ◄ n / total ►`
-- **Stats**: boxes, triggered, win / loss / break-even / open, win rate, total in R and money (*n without
-  R* = trades whose R is not known and not counted in the total: no Stop, or a real trade whose Stop was
-  set later; *money n/a* when a counted box has no money result; *n/a* = linked boxes without history).
-  *Max drawdown*: the largest fall of the running total (in R and money) from its previous peak, closed
-  trades in the order they were closed. The exit time is exact for real trades, the M1 minute for
-  simulated boxes resolved on M1, otherwise only the bar. Trades whose exit times overlap (order unknown)
-  are taken in their worst possible order; the value is then marked *(worst case)* – the real drawdown is
-  never higher (in rare cases of several chained overlaps it can be lower). R and money are calculated
-  separately. *R n/a* when a closed trade has no known R. *Avg time in trade*: from entry to exit of the
-  closed trades – exact for real trades; simulated boxes are measured by bar times, so the value is
-  marked `~` (bar precision). *Open boxes* lists which boxes are still open (triggered, neither Stop nor
-  Target hit inside the box) by their number in the panel counter `◄ n / total ►` – step to them with ◄
-  ►.
-- **Clear all** (click twice): deletes all boxes of the current symbol, locked ones too.
-- **◄ ►**: jump between all boxes on the chart.
-- **Export** (enable *Show Export button* in inputs): all boxes (or only locked ones) with their
-  results to `MQL5\Files\PositionPlannerPro\*.json` – for spreadsheets, scripts or AI analysis.
-- **Restore** (shown with Export or Auto backup enabled, and on a chart without boxes when a backup
-  exists): brings boxes back, e.g. after MT5 crashed or was killed and the chart was lost (MT5 saves
-  charts and their objects only on a normal exit). It takes the newest backup or full export of the
-  chart's symbol and timeframe that has boxes not on the chart yet. The first click shows the file and
-  how many boxes it would add (in the stats box next to the panel), a second click within 15 s restores
-  them (levels, times, Lock and the link to a real trade). Boxes already on the chart are skipped, so
-  nothing is doubled. Not used: single-box exports, *export only locked boxes* exports and files that are
-  incomplete or damaged (e.g. cut off by a crash). A linked box from a file of another account or server
-  is restored as a normal box (its position id means nothing here); if its real Stop / Target was already
-  past the entry (trailing, break-even) it is skipped.
-- **Auto backup** (input, off by default; removing the indicator always saves the boxes): after every
-  change the boxes of the chart are saved to
-  `MQL5\Files\PositionPlannerPro\backup\<account>_<symbol>_<TF>.json`. The file is written to a temporary
-  file first and checked, so a crash while saving never destroys the last good backup; a failed save is
-  retried after 5 s. If a backup holds boxes that are not on the chart (a lost chart), it is first kept
-  as `<account>_<symbol>_<TF>_prev_<time>.json` (never overwritten, the newest 5 are kept), so Restore
-  still finds it. Two charts with the same symbol and timeframe share one backup file – the last change
-  wins.
-
-### Known limitations
-The indicator works with the data MT5 gives an indicator, so some values are close but not exact:
-- **Money in the indicator** uses the symbol's tick value (MT5 does not allow `OrderCalcProfit`
-  in indicators). For pairs whose tick value moves with the price (e.g. USDJPY on a USD account)
-  the money at Stop / Target can differ slightly from the real one. The order script shows the
-  exact money (`OrderCalcProfit`) before anything is sent.
-- **Old boxes** of cross pairs (e.g. EURGBP on a USD account) are valued at today's conversion
-  rate; results in R are not affected.
-- **Simulation uses chart bars** (Bid). A short position really closes at Ask, so in the
-  simulation its Stop is hit about one spread later and its Target one spread earlier.
-- **Price gaps** are not simulated: an entry that the price jumped over between two bars counts as
-  not reached, and a Stop jumped over is valued at the Stop price, although a real order would be
-  filled at the next price.
-- **Boxes over a weekend**: the future part of the chart has no trading breaks, so a box drawn across
-  a weekend or a session break covers fewer bars once the real bars arrive.
-- **Real trade boxes** are made for hedging accounts. On netting accounts a position reversal
-  (one deal closing and opening the opposite side) is not split into its parts.
-- A real trade box finds its open position by the position ticket; brokers that reopen
-  positions with a new ticket (e.g. at the swap rollover) can make an open trade look closed.
-
-### Safety
-While the mouse is over a box, MT5 dragging of real order/position levels and the MT5
-right-click menu are temporarily disabled, so you can never move a real SL/TP by accident.
-
-### Inputs
-- Risk mode and risk value (see [Add the indicator](#4-add-the-indicator))
-- Default SL (0 = auto 1.5 × ATR14), default R:R, box width in bars, pip size mode, snap
-- Colors, zone / trade area opacity, font size, panel corner and offsets, show Undo button (on by
-  default)
-- Show Export button (with Restore), export only locked boxes, auto backup
-- Entry alert (popup + sound) and push notification, both off by default
-- Debug log
-
-## Position Planner Pro Order (optional script)
-
-Places an order from the **active** (clicked) box on the chart.
+## Placing an order (optional script)
+Click a box and press the hotkey. Choose a **pending** order at the box entry or a **market** order, check the
+confirmation dialog and click **Send**. Nothing is sent without your click. The script sends **real orders**
+to the account you are logged in to, so try it on a demo account first.
 
 | Long box | Short box |
 |---|---|
 | <img src="docs/order-long.png" alt="Confirmation dialog of a BUY STOP order from a long box"> | <img src="docs/order-short.png" alt="Confirmation dialog of a SELL STOP order from a short box"> |
 
-It always asks twice:
+More: [Placing an order](https://github.com/otazniksk/PositionPlannerPro/wiki/Placing-an-Order)
 
-1. **Inputs window** – order type:
-   - *Pending at box entry* – Buy/Sell **Limit** or **Stop**, chosen by where the entry is
-     relative to the current price
-   - *Market now* – opens immediately at the current price
-   - *Market: max price change after confirmation / slippage* (points, default 10) – checked
-     before sending; the server enforces it as slippage only with Instant / Request execution.
-     With Market execution the broker fills at its current price (the confirmation says so).
-2. **Confirmation dialog** on the chart (dark or light, following the chart background): a colored LONG /
-   SHORT header with the box number, symbol and timeframe, the order (e.g. *SELL LIMIT 0.03 lot @
-   1.09060*) with the current price, and a table with Stop / Target (price, money, % of balance), R:R,
-   the margin of this order and the free margin (after the order for market, now for pending) – each
-   shown only when MT5 can calculate it exactly. **Send …** (the button names the order) sends,
-   **Cancel** does nothing; the button under the mouse lights up (the indicator passes the mouse position
-   to the script). **Esc** = Cancel; there is deliberately no key for Send. Without a click the dialog
-   closes after 60 s without sending. While the dialog is open the indicator ignores clicks on the chart
-   and on its panel and all keys except Esc (no Delete), and the chart does not scroll, so the box being
-   confirmed cannot be changed by a stray click. A highlighted warning is shown when an open order or
-   position with the comment of this box already exists (box numbers are per chart, so it can also come
-   from another chart), and when the real risk is more than 5 % above the risk set in the inputs (e.g.
-   minimum lot, or a market order far from the box entry). The dialog grows with long texts and with
-   Windows display scaling. When the dialog cannot be drawn (e.g. the chart is too small), the script
-   asks with the classic Windows Yes / No box instead (No is the default).
+## Good to know
+- Money in a box is calculated from the symbol's tick value and can differ slightly from the real one on some
+  pairs. The order dialog shows the exact money.
+- The simulation does not include spread, commission, swap and price gaps.
+- Exported files contain your account number, broker server and balance. Remove them before you share a file.
 
-Stop, Target, lots and comment `PositionPlannerPro #<box>` come from the box. Boxes linked to a real
-trade are refused. Requires **Algo Trading** to be enabled.
-
-Before anything is sent the script checks:
-- the box belongs to the chart symbol, has a lot size and a Stop, and its levels are valid prices
-  (above zero, Stop / Target on the correct side of the entry)
-- lot size: volume step, min / max lot and the symbol's volume limit (open positions + pending
-  orders in one direction)
-- the broker's minimum stop distance (stops level) for the entry, Stop and Target
-- the exact request with MT5 `OrderCheck` (margin, filling, expiration…)
-- netting accounts: refused while the symbol already has an open position (the order would be
-  merged into it and the box Stop / Target would apply to the whole position); for a pending
-  order the confirmation warns that it merges if a position exists when it fills
-
-After **Send** the box and the price are read again. If the box changed, the price moved more than
-the allowed points (market) or crossed the entry (pending), the confirmation is shown again with
-the updated values. A partial market fill is reported with the real filled volume.
-When the server gives no clear answer (timeout, lost connection), the script says *Result unknown* –
-check the Trade tab before sending again, the order may have been placed.
+More: [Known limitations](https://github.com/otazniksk/PositionPlannerPro/wiki/Known-Limitations) · [Troubleshooting](https://github.com/otazniksk/PositionPlannerPro/wiki/Troubleshooting)
 
 ## License
 
