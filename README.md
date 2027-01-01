@@ -49,9 +49,9 @@ Right-click the chart → **Templates** → *black_green_red*. It sets only the 
 background, green / red candles). Applying a template replaces the indicators on the chart, so do it
 **before** you add Position Planner Pro.
 
-| Default MT5 look | *black_green_red* |
+| Default MT5 template | *black_green_red* |
 |---|---|
-| <img src="docs/template-default.png" alt="Chart with the default MT5 look"> | <img src="docs/template-black-green-red.png" alt="Chart with the black_green_red template"> |
+| <img src="docs/template-default.png" alt="Chart with the default MT5 template"> | <img src="docs/template-black-green-red.png" alt="Chart with the black_green_red template"> |
 
 ### 4. Add the indicator
 Drag **PositionPlannerPro** from **Navigator → Indicators** onto a chart, set your risk on the *Inputs* tab
