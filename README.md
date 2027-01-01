@@ -5,7 +5,7 @@ Drag Entry / Stop / Target on the chart, get the lot size for your risk, see how
 would have played out on real bars, link boxes to your real trades, keep statistics and export
 everything to JSON.
 
-![Position Planner Pro – short box with Target hit on DJI](docs/position-planner.png)
+![Position Planner Pro – a short and a long box with Target hit on EURUSD H1](docs/position-planner-pro.png)
 
 The indicator only draws and calculates: **no DLL, no internet access, it never places or
 modifies any order.** Placing an order from a box is a separate, optional script that always
