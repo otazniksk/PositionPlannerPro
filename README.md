@@ -112,6 +112,11 @@ More: [Placing an order](https://github.com/otazniksk/PositionPlannerPro/wiki/Pl
 
 More: [Known limitations](https://github.com/otazniksk/PositionPlannerPro/wiki/Known-Limitations) · [Troubleshooting](https://github.com/otazniksk/PositionPlannerPro/wiki/Troubleshooting)
 
+## Support
+Position Planner Pro is free. If it helps you, you can buy me a coffee ☕
+
+[![Buy me a coffee via PayPal](https://img.shields.io/badge/Buy%20me%20a%20coffee-PayPal-0070BA?logo=paypal&logoColor=white)](https://paypal.me/otaznik)
+
 ## License
 
 MIT – free to use, modify and share; keep the copyright notice
