@@ -42,9 +42,11 @@
 #property copyright "Copyright 2026, otaznik.sk - Michal Škop"
 #property link      "https://www.mql5.com/en/users/otazniksk"
 // Internal version: raise it with every change.
-#define PPO_VERSION "1.09"
+#define PPO_VERSION "1.10"
 #property version   PPO_VERSION
 #property description "Places an order from the active PositionPlannerPro box - always asks first."
+#property description "MIT License - free and open source:"
+#property description "https://github.com/otazniksk/PositionPlannerPro"
 
 #property script_show_inputs
 

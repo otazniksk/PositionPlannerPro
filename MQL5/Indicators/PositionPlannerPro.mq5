@@ -42,11 +42,13 @@
 #property copyright   "Copyright 2026, otaznik.sk - Michal Škop"
 #property link        "https://www.mql5.com/en/users/otazniksk"
 // Internal version: raise it with every change (shown in the chart's indicator list).
-#define PP_VERSION "1.26"
+#define PP_VERSION "1.27"
 #property version     PP_VERSION
 #property description "TradingView-style Long/Short position planner: draw boxes, drag Entry/Stop/Target,"
 #property description "lot size by risk, R:R, trade result simulated on real bars, statistics, navigation, JSON export."
 #property description "No DLL, no internet access, never places or modifies trades."
+#property description "MIT License - free and open source:"
+#property description "https://github.com/otazniksk/PositionPlannerPro"
 #property indicator_chart_window
 #property indicator_buffers 0
 #property indicator_plots   0

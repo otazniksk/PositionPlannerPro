@@ -22,7 +22,7 @@ asks for confirmation.
 
 Each file has an internal version number (`PP_VERSION` in the indicator, `PPO_VERSION` in the
 script), raised with every change. The indicator's version is shown in the chart's indicator
-list, e.g. *PositionPlannerPro (1.26)*, so you can see which build is running.
+list, e.g. *PositionPlannerPro (1.27)*, so you can see which build is running.
 
 ## Installation
 
