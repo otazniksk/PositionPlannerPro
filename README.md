@@ -27,25 +27,69 @@ list, e.g. *PositionPlannerPro (1.27)*, so you can see which build is running.
 
 ## Installation
 
-1. In MetaTrader 5: **File → Open Data Folder**.
-2. Copy `PositionPlannerPro.ex5` into `MQL5\Indicators` (and optionally `PositionPlannerProOrder.ex5`
-   into `MQL5\Scripts`), then right-click the Navigator → **Refresh** (or restart the terminal).
-   - Or compile it yourself: copy the `.mq5` files instead, open them in MetaEditor and press
-     **Compile** (F7).
-3. Drag **PositionPlannerPro** from the Navigator onto a chart.
+### 1. Download
+On the [GitHub page](https://github.com/otazniksk/PositionPlannerPro) click **Code → Download ZIP** and
+unpack it anywhere.
 
-After updating the indicator, check its version in the chart's indicator list (Ctrl+I). If the
-old version still runs, it has to be added again – but **removing the indicator deletes its boxes**
-from the chart. The boxes of the current symbol are saved to the backup file when it is removed, so
-add it again and click **Restore** twice. Boxes of other symbols drawn on the same chart are not
-saved – switch the chart to their symbol and **Export** them first. The script needs nothing: it
-loads the new version every time it runs.
+### 2. Copy the files
+In MetaTrader 5 open **File → Open Data Folder** and copy:
 
-### Chart template (optional)
-`black_green_red.tpl` holds only the look of the chart (dark background, green / red candles), no
-indicators or objects. Copy it to `MQL5\Profiles\Templates` in the data folder, then right-click the
-chart → **Templates** → *black_green_red*. Applying a template replaces the indicators on the chart, so
-apply it **before** you add Position Planner Pro.
+| From the ZIP | To the data folder | Needed? |
+|---|---|---|
+| `MQL5/Indicators/PositionPlannerPro.ex5` | `MQL5\Indicators` | yes |
+| `MQL5/Scripts/PositionPlannerProOrder.ex5` | `MQL5\Scripts` | only to place orders from a box |
+| `templates/black_green_red.tpl` | `MQL5\Profiles\Templates` | only for the chart look |
+
+Then right-click the **Navigator** (Ctrl+N) → **Refresh**, or restart the terminal.
+
+To compile it yourself, copy the `.mq5` files instead, open them in MetaEditor and press **Compile** (F7).
+
+### 3. Chart template (optional)
+Right-click the chart → **Templates** → *black_green_red*. It sets only the look of the chart (dark
+background, green / red candles). Applying a template replaces the indicators on the chart, so do it
+**before** you add Position Planner Pro.
+
+| Default MT5 look | *black_green_red* |
+|---|---|
+| <img src="docs/template-default.png" alt="Chart with the default MT5 look"> | <img src="docs/template-black-green-red.png" alt="Chart with the black_green_red template"> |
+
+### 4. Add the indicator
+Drag **PositionPlannerPro** from **Navigator → Indicators** onto a chart, set your risk on the *Inputs* tab
+and click **OK**. The panel with the **Long** and **Short** buttons appears on the chart. The indicator
+needs neither *Algo Trading* nor DLL imports.
+
+| 1. Navigator → Indicators | 2. *Inputs* tab |
+|---|---|
+| <img src="docs/install-navigator.png" alt="PositionPlannerPro in the Navigator under Indicators" width="260"> | <img src="docs/install-inputs.png" alt="Inputs of PositionPlannerPro" width="460"> |
+
+**Set the risk first** – *Risk value* means something else in each *Risk mode*:
+
+| Risk mode | *Risk value* 1.0 means |
+|---|---|
+| % of balance (default) | 1 % of the balance per trade |
+| % of equity | 1 % of the equity per trade |
+| Fixed money | 1.00 in the account currency per trade |
+| Fixed lots | always 1.0 lot, whatever the Stop distance |
+
+### 5. Set up the order script (optional)
+1. Turn on **Algo Trading** in the toolbar.
+2. Right-click **Navigator → Scripts → PositionPlannerProOrder** → **Set hotkey** and choose
+   for example **Ctrl+O**.
+3. Click a box on the chart and press **Ctrl+O**. Try it on a **demo account** first.
+
+### Updating
+1. Copy the new files over the old ones.
+2. Check the version in the chart's indicator list (Ctrl+I). If the old one still runs, remove the
+   indicator and add it again. **Removing it deletes its boxes from the chart**, but the boxes of the
+   current symbol are saved to the backup file first.
+3. Click **Restore** twice to bring them back, on the same symbol and timeframe.
+
+Boxes of other symbols drawn on the same chart are not saved – switch the chart to their symbol and
+**Export** them first. The script needs nothing: it loads the new version every time it runs.
+
+### Uninstalling
+Remove the indicator from the charts and delete the copied files. Exports and backups are in
+`MQL5\Files\PositionPlannerPro`.
 
 ## Position Planner Pro (indicator)
 
@@ -264,7 +308,7 @@ the updated values. A partial market fill is reported with the real filled volum
 When the server gives no clear answer (timeout, lost connection), the script says *Result unknown* –
 check the Trade tab before sending again, the order may have been placed.
 
-Tip: Navigator → Scripts → *PositionPlannerProOrder* → right-click → **Set hotkey**.
+Tip: Navigator → Scripts → *PositionPlannerProOrder* → right-click → **Set hotkey**, e.g. **Ctrl+O**.
 
 ## License
 
