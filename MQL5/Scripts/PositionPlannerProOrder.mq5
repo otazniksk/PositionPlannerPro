@@ -42,8 +42,10 @@
 #property copyright "Copyright 2026, otaznik.sk - Michal Škop"
 #property link      "https://www.mql5.com/en/users/otazniksk"
 // Internal version: raise it with every change.
-#define PPO_VERSION "1.12"
+#define PPO_VERSION "1.13"
 #property version   PPO_VERSION
+// The icon is built into the .ex5. To compile, copy the .ico to MQL5\Images or remove this line.
+#property icon "\\Images\\PositionPlannerPro.ico"
 #property description "Places an order from the active PositionPlannerPro box - always asks first."
 #property description "MIT License - free and open source:"
 #property description "https://github.com/otazniksk/PositionPlannerPro"

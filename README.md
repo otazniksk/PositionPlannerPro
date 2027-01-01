@@ -1,3 +1,5 @@
+<img src="docs/logo.png" alt="Position Planner Pro logo" width="96">
+
 # Position Planner Pro for MetaTrader 5
 
 A TradingView-style Long/Short position tool for MetaTrader 5.

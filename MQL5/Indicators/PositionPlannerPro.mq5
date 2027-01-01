@@ -42,8 +42,10 @@
 #property copyright   "Copyright 2026, otaznik.sk - Michal Škop"
 #property link        "https://www.mql5.com/en/users/otazniksk"
 // Internal version: raise it with every change (shown in the chart's indicator list).
-#define PP_VERSION "1.29"
+#define PP_VERSION "1.30"
 #property version     PP_VERSION
+// The icon is built into the .ex5. To compile, copy the .ico to MQL5\Images or remove this line.
+#property icon "\\Images\\PositionPlannerPro.ico"
 #property description "Long/Short position planner: draw boxes, drag Entry/Stop/Target,"
 #property description "lot size by risk, R:R, trade result simulated on real bars, statistics, navigation, JSON export."
 #property description "No DLL, no internet access, never places or modifies trades."
